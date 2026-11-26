@@ -18,7 +18,7 @@ Webhook de Stripe → `POST /v1/webhooks/payments` (eventos `payment_intent.succ
 npm run dev            # con DEMO_SEED=true y NODE_ENV=staging carga datos de ejemplo
 # o, con Postgres real:  docker compose up --build
 ```
-Abre **http://localhost:3000/playground**: recorrido de 6 pasos (buscar villa → cotizar → reservar → pagar → ver reserva → cancelar) que muestra la respuesta de la API en cada paso. Los pagos son simulados.
+Abre **http://localhost:3000/** para ver el **sitio de staging** (listado → villa → checkout de 6 pasos → trip page, con las pantallas del diseño de Figma conectadas a esta API) o **http://localhost:3000/playground** para el recorrido técnico: recorrido de 6 pasos (buscar villa → cotizar → reservar → pagar → ver reserva → cancelar) que muestra la respuesta de la API en cada paso. Los pagos son simulados.
 Solo existe con `NODE_ENV != production` y pagos simulados; en producción devuelve 404. CI (`.github/workflows/ci.yml`) corre las pruebas y además migra+siembra un Postgres real.
 
 ## Qué cubre del diseño

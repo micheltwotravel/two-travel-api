@@ -1,0 +1,176 @@
+// Sitio Two Travel 2.0 (staging): implementa las pantallas del diseño de Figma contra la API real.
+const $ = (s, r = document) => r.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const usd = (c) => '$' + Math.round(c / 100).toLocaleString('en-US');
+const fmtDate = (d) => new Date(d + 'T00:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+const api = async (path, opts = {}) => {
+  const r = await fetch('/v1' + path, { method: opts.method ?? 'GET', headers: { 'content-type': 'application/json' }, body: opts.body ? JSON.stringify(opts.body) : undefined });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error(j.error?.message ?? 'Error'), { code: j.error?.code, status: r.status });
+  return j;
+};
+const go = (url) => { history.pushState({}, '', url); route(); };
+document.addEventListener('click', (e) => { const a = e.target.closest('a[data-link]'); if (a) { e.preventDefault(); go(a.getAttribute('href')); } });
+window.addEventListener('popstate', route);
+const qs = () => Object.fromEntries(new URLSearchParams(location.search));
+const app = $('#app');
+
+const NAV = ['Destinations', 'Villas', 'Boats', 'Experiences', 'Services', 'Occasions', 'Journal'];
+const nav = () => `<nav class="nav"><a class="logo" href="/villas" data-link>TWO TRAVEL</a><ul>${NAV.map((n) => `<li><a href="${n === 'Villas' ? '/villas' : '#'}" ${n === 'Villas' ? 'data-link' : ''}>${n}</a></li>`).join('')}</ul><button class="btn" data-plan>PLAN YOUR TRIP</button></nav>`;
+const footer = () => `<footer><div class="cols"><div style="max-width:282px"><div class="logo" style="color:var(--gold);font:600 22px 'Playfair Display',serif;margin-bottom:24px">TWO TRAVEL</div><p>Luxury travel concierge for groups in Colombia and Mexico, since 2016.</p></div>
+<div><h4>Destinations</h4><p>Cartagena</p><p>Medellin</p><p>Mexico City</p><p>Tulum</p><p>Cabo San Lucas</p></div><div><h4>Experiences</h4><p>Villas</p><p>Boats</p><p>Weddings</p><p>Events</p></div>
+<div><h4>Company</h4><p>About</p><p>Journal</p><p>Reviews</p><p>FAQ</p></div><div><h4>Contact</h4><p>reservations@two.travel</p><p>Instagram @twotravelconcierge</p></div></div><div class="copy">© 2026 Two Travel Concierge. All rights reserved.</div></footer><div id="modal"></div>`;
+const shell = (inner, over = false) => { app.innerHTML = nav(over) + inner + footer(); window.scrollTo(0, 0); bindPlan(); };
+
+function bindPlan() {
+  document.querySelectorAll('[data-plan],[data-luna]').forEach((b) => b.addEventListener('click', () => openLead(b.hasAttribute('data-luna') ? 'luna_chat' : 'plan_your_trip')));
+}
+function openLead(source) {
+  $('#modal').innerHTML = `<div class="modal"><form class="box" id="lead"><h3>${source === 'luna_chat' ? 'Chat with Luna' : 'Plan your trip'}</h3><p class="muted" style="margin:0">Leave your details and a concierge will reach out.</p>
+  <div class="fld"><label class="small">Name</label><input name="name" required></div><div class="fld"><label class="small">Email</label><input name="email" type="email" required></div>
+  <div class="fld"><label class="small">Dates &amp; group size</label><textarea name="message" rows="2"></textarea></div><input name="website" class="hide" tabindex="-1" autocomplete="off">
+  <div style="display:flex;gap:12px"><button class="btn" type="submit">SEND</button><button class="btn out" type="button" id="x">Cancel</button></div><p id="lmsg"></p></form></div>`;
+  $('#x').onclick = () => ($('#modal').innerHTML = '');
+  $('#lead').onsubmit = async (e) => {
+    e.preventDefault(); const f = Object.fromEntries(new FormData(e.target));
+    try { await api('/leads', { method: 'POST', body: { source, name: f.name, email: f.email, message: f.message, website: f.website, destination: 'cartagena' } }); $('#lmsg').className = 'ok'; $('#lmsg').textContent = 'Thanks! We will be in touch shortly.'; }
+    catch (err) { $('#lmsg').className = 'err'; $('#lmsg').textContent = err.message; }
+  };
+}
+
+/* ---------- Listado ---------- */
+async function listing() {
+  const q = qs();
+  const st = { checkIn: q.checkIn ?? '', checkOut: q.checkOut ?? '', guests: q.guests ?? '', instantBook: q.instantBook === '1', minBedrooms: q.minBedrooms === '6', pool: q.pool === '1', oceanView: q.oceanView === '1', sort: q.sort ?? 'recommended' };
+  const params = () => { const p = new URLSearchParams({ destination: 'cartagena', sort: st.sort, limit: '12' }); for (const k of ['checkIn', 'checkOut', 'guests']) if (st[k]) p.set(k, st[k]); if (st.instantBook) p.set('instantBook', '1'); if (st.minBedrooms) p.set('minBedrooms', '6'); if (st.pool) p.set('pool', '1'); if (st.oceanView) p.set('oceanView', '1'); return p; };
+  const sync = () => { const p = params(); p.delete('destination'); p.delete('limit'); history.replaceState({}, '', '/villas?' + p); };
+  shell(`<header class="hero"><div class="in"><div class="crumbs"><a href="/" data-link>Home</a> / Villas / Cartagena</div><h1>Private Villas in Cartagena</h1><p>Colonial mansions in the walled city, beach houses and private islands.</p>
+  <form class="search" id="srch"><div><label>Destination</label><select><option>Cartagena</option></select></div><div><label>Check-in</label><input type="date" name="checkIn" value="${esc(st.checkIn)}"></div><div><label>Check-out</label><input type="date" name="checkOut" value="${esc(st.checkOut)}"></div><div><label>Guests</label><input type="number" name="guests" min="1" placeholder="How many?" value="${esc(st.guests)}"></div><button>SEARCH</button></form></div></header>
+  <section class="blk"><div class="filters" id="flt"></div><div class="head"><div><h2 id="cnt">…</h2><p class="muted" id="sub" style="margin:16px 0 0">Prices shown per night. Add dates to see availability.</p></div><div style="display:flex;gap:16px;align-items:center"><span class="muted">Sort by</span><select id="sort" class="btn out" style="height:52px"><option value="recommended">Recommended</option><option value="price_asc">Price: low to high</option><option value="price_desc">Price: high to low</option></select></div></div>
+  <div class="notice" id="ntc"><span>📅</span><span class="muted">Add your dates to see availability and the total price of your stay.</span></div><div class="grid" id="grid"></div><div class="more"><p class="muted" id="showing"></p></div></section>
+  <section class="blk soft"><div class="feature"><div class="ph"></div><div style="display:flex;flex-direction:column;gap:16px"><div class="eyebrow">Staying in Cartagena</div><h2 id="gt">Where to stay in Cartagena</h2><p class="muted" id="gb"></p></div></div></section>
+  <section class="blk"><h2>Add to your trip in Cartagena</h2><div class="trio"><div class="ph">Boats in Cartagena</div><div class="ph">Experiences in Cartagena</div><div class="ph">Services in Cartagena</div></div></section>
+  <section class="blk darkbg"><div class="feature"><div style="display:flex;flex-direction:column;gap:16px"><h2>Can’t find the right home in Cartagena?</h2><p style="color:var(--stone);margin:0">Tell us your dates and group size, and a concierge will put together options for you.</p></div><div style="display:flex;gap:16px;justify-content:center"><button class="btn" data-plan>PLAN YOUR TRIP</button><button class="btn sec" data-luna>CHAT WITH LUNA</button></div></div></section>`, true);
+  $('#sort').value = st.sort;
+  const chips = [['instantBook', 'Instant book'], ['minBedrooms', '6+ bedrooms'], ['pool', 'Pool'], ['oceanView', 'Ocean view']];
+  const drawChips = () => ($('#flt').innerHTML = chips.map(([k, l]) => `<button class="pill ${st[k] ? 'on' : ''}" data-k="${k}">${l}</button>`).join(''));
+  const load = async () => {
+    sync(); drawChips();
+    $('#flt').querySelectorAll('button').forEach((b) => (b.onclick = () => { st[b.dataset.k] = !st[b.dataset.k]; load(); }));
+    const dated = st.checkIn && st.checkOut;
+    $('#ntc').classList.toggle('hide', !!dated);
+    try {
+      const r = await api('/villas?' + params());
+      $('#cnt').textContent = `${r.total} villa${r.total === 1 ? '' : 's'} in Cartagena`;
+      $('#sub').textContent = dated ? 'Showing available villas for your dates, with the total price of the stay.' : 'Prices shown per night. Add dates to see availability.';
+      $('#grid').innerHTML = r.items.length ? r.items.map((v) => `<a class="card" href="/villas/${esc(v.slug)}${dated ? `?checkIn=${st.checkIn}&checkOut=${st.checkOut}&guests=${st.guests || 2}` : ''}" data-link><div class="ph">${v.instantBook ? 'Instant book' : ''}</div><div class="eyebrow">${esc(v.eyebrow)}</div><h3>${esc(v.name)}</h3><div class="muted">${v.bedrooms} bedrooms · ${v.bathrooms} baths · Sleeps ${v.sleeps}</div><div>${v.quote ? `${usd(v.quote.totalCents)} total · ${v.quote.nights} nights` : `From ${usd(v.fromNightlyUsd * 100)} / night`}</div></a>`).join('') : '<p class="muted">No villas match those filters or dates. Try different dates.</p>';
+      $('#showing').textContent = `Showing ${r.showing} of ${r.total} villas`;
+    } catch (e) { $('#grid').innerHTML = `<p class="err">${esc(e.message)}</p>`; }
+  };
+  $('#sort').onchange = (e) => { st.sort = e.target.value; load(); };
+  $('#srch').onsubmit = (e) => { e.preventDefault(); const f = new FormData(e.target); st.checkIn = f.get('checkIn') || ''; st.checkOut = f.get('checkOut') || ''; st.guests = f.get('guests') || ''; load(); };
+  load();
+  api('/pages/where-to-stay-in-cartagena').then((p) => { $('#gt').textContent = p.title; $('#gb').textContent = p.blocks[0]?.data?.markdown ?? ''; }).catch(() => {});
+}
+
+/* ---------- Página de villa ---------- */
+async function villa(slug) {
+  let v;
+  try { v = await api(`/villas/${slug}`); } catch { return shell('<section class="blk"><h2>Villa not found</h2><p><a href="/villas" data-link>Back to villas</a></p></section>'); }
+  const q = qs();
+  shell(`<div class="wrap one" style="padding-bottom:0"><div class="crumbs muted"><a href="/" data-link>Home</a> / Villas / Cartagena / ${esc(v.name)}</div></div>
+  <div class="wrap one" style="padding-top:24px;padding-bottom:24px"><div class="gallery">${[0, 1, 2, 3, 4].map(() => '<div class="ph"></div>').join('')}</div>
+  <div><div class="eyebrow">${esc(v.tagline)}</div><h1 style="font-weight:600;font-size:50px">${esc(v.name)}</h1><div class="small" style="color:var(--teal);margin-top:12px">${v.bedrooms} bedrooms | ${v.beds} beds | ${v.bathrooms} bathrooms | Sleeps ${v.sleeps}${v.areaM2 ? ` | ${v.areaM2} m²` : ''}</div></div></div>
+  <div class="wrap" style="padding-top:24px"><div class="stack">
+   <div><h3>About this home</h3><p class="muted" style="margin:0">${esc(v.description)}</p></div>
+   <div><h3>Where you’ll sleep</h3><div class="eyebrow">${v.bedrooms} bedrooms · ${v.beds} beds</div></div>
+   <div class="cols2">${v.amenityGroups.map((g) => `<div><div class="small">${esc(g.title)}</div>${g.items.map((i) => `<div class="ck"><span class="muted">${esc(i.label)}</span></div>`).join('')}</div>`).join('')}</div>
+   <div class="trust"><h3 style="color:var(--ivory)">Book with confidence</h3><div class="t"><div><b>Verified in person</b><span>Our team visits every home and boat before it goes live.</span></div><div><b>A concierge on WhatsApp</b><span>Real people in Cartagena, before and during your trip.</span></div><div><b>Secure payment</b><span>Pay safely online. Clear policies, no surprises.</span></div></div><div>Travel protection available at checkout</div></div>
+   <div><h3>Where you’ll be</h3><div>${esc(v.location.label ?? '')}</div><div class="ph" style="background:var(--cream);height:306px"></div><div class="muted">${esc(v.location.note)}</div></div>
+   <div class="cols2" style="border-top:1px solid var(--line);padding-top:32px"><div><div class="small">Cancellation policy</div><ul class="muted">${v.policies.cancellation.map((t, i, a) => `<li>${t.refundPercent === 100 ? 'Full refund' : t.refundPercent + '% refund'} ${i === 0 ? `up to ${t.daysBeforeArrival} days before arrival` : `${t.daysBeforeArrival}–${a[i - 1].daysBeforeArrival} days before`}</li>`).join('')}</ul></div><div><div class="small">House rules</div><ul class="muted">${v.policies.houseRules.map((r) => `<li>${esc(r)}</li>`).join('')}</ul><div class="small">Safety &amp; property</div><ul class="muted">${v.policies.safety.map((r) => `<li>${esc(r)}</li>`).join('')}</ul></div></div>
+  </div>
+  <aside class="panel"><div><b style="font:600 26px 'Playfair Display',serif" id="pn">From ${usd(v.fromNightlyUsd * 100)}</b> <span class="muted">/ night</span></div>
+   <div><div class="row2"><div class="fld"><label class="small">Check-in</label><input type="date" id="ci" value="${esc(q.checkIn ?? '')}"></div><div class="fld"><label class="small">Check-out</label><input type="date" id="co" value="${esc(q.checkOut ?? '')}"></div></div>
+   <div class="fld" style="margin-top:12px"><label class="small">Guests</label><input type="number" id="gu" min="1" max="${v.sleeps}" value="${esc(q.guests ?? 2)}"></div></div>
+   <div id="qt" class="muted">Add your dates to see the total price.</div><button class="btn full" id="rsv" disabled>RESERVE</button><div class="muted" style="text-align:center">You won’t be charged until you confirm.</div></aside></div>
+  <section class="blk soft"><div class="eyebrow">You might also like</div><h2>More in Cartagena</h2><div class="grid" style="margin-top:44px">${v.more.length ? v.more.map((m) => `<a class="card" href="/villas/${esc(m.slug)}" data-link><div class="ph"></div><div class="eyebrow">${esc(m.eyebrow)}</div><h3>${esc(m.name)}</h3><div>From ${usd(m.fromNightlyUsd * 100)} / night</div></a>`).join('') : '<p class="muted">More villas coming soon.</p>'}</div></section>`);
+  const refresh = async () => {
+    const ci = $('#ci').value, co = $('#co').value, gu = +$('#gu').value || 1; const box = $('#qt'), btn = $('#rsv'); btn.disabled = true;
+    if (!ci || !co) return (box.textContent = 'Add your dates to see the total price.');
+    try {
+      const r = await api('/quotes', { method: 'POST', body: { villaSlug: slug, checkIn: ci, checkOut: co, guests: gu } }); const l = r.lines;
+      box.innerHTML = `<div class="lines"><div><span>${usd(l.avgNightlyCents)} × ${l.nights} nights</span><span>${usd(l.subtotalCents)}</span></div>${l.cleaningFeeCents ? `<div><span>Cleaning fee</span><span>${usd(l.cleaningFeeCents)}</span></div>` : ''}<div><span>Service fee</span><span>${usd(l.serviceFeeCents)}</span></div></div><div class="tot" style="margin-top:12px"><span class="muted">Total</span><b>${usd(l.totalCents)}</b></div>`;
+      btn.disabled = false; btn.onclick = () => go(`/checkout?villa=${slug}&checkIn=${ci}&checkOut=${co}&guests=${gu}`);
+    } catch (e) { box.innerHTML = `<span class="err">${esc(e.message)}</span>`; }
+  };
+  ['ci', 'co', 'gu'].forEach((id) => ($('#' + id).onchange = refresh)); refresh();
+}
+
+/* ---------- Checkout (6 pasos) ---------- */
+async function checkout() {
+  const q = qs(); if (!q.villa || !q.checkIn || !q.checkOut) return go('/villas');
+  const st = { addOns: new Set(), insurance: false, guests: +q.guests || 2 };
+  let exps = []; try { exps = (await api('/experiences?destination=cartagena&kind=boat')).items; } catch {}
+  shell(`<div class="wrap" style="padding-top:32px"><div><a href="/villas/${esc(q.villa)}?checkIn=${q.checkIn}&checkOut=${q.checkOut}&guests=${st.guests}" data-link>← Back to villa</a><h1 style="font-weight:600;font-size:50px;margin:16px 0 28px">Confirm and pay</h1><form id="ck">
+   <div class="step"><div class="n">Step 1 of 6</div><h3>Your trip</h3><div class="muted">Dates: ${fmtDate(q.checkIn)} – ${fmtDate(q.checkOut)} · Guests: ${st.guests}</div></div>
+   <div class="step"><div class="n">Step 2 of 6</div><h3>Add to your stay</h3><p class="muted" style="margin:0">Hand-picked by our Cartagena team.</p>${exps.map((e) => `<label class="opt"><input type="checkbox" data-exp="${esc(e.slug)}"><span><b>${esc(e.name)}</b><br><span class="muted">${esc(e.eyebrow)} · from ${usd(e.fromPriceUsd * 100)} ${e.pricingUnit === 'per_boat' ? 'per boat' : 'per person'}</span></span></label>`).join('') || '<p class="muted">No add-ons available.</p>'}</div>
+   <div class="step"><div class="n">Step 3 of 6</div><h3>Travel protection</h3><p class="muted" style="margin:0">Offered with Allianz Travel. Choose whether to cover your group.</p><label class="opt"><input type="radio" name="ins" value="1"><span><b>Yes, protect my group</b><br><span class="muted" id="insp"></span></span></label><label class="opt sel"><input type="radio" name="ins" value="0" checked><span><b>No thanks</b></span></label><p class="muted small" id="disc" style="text-transform:none;letter-spacing:0"></p></div>
+   <div class="step hide" id="trv"><div class="n">Step 4 of 6</div><h3>Traveler details</h3><p class="muted" style="margin:0">Allianz needs these details for every traveler to issue the policy.</p><div id="trvl"></div></div>
+   <div class="step"><div class="n">Step 5 of 6</div><h3>Payment</h3><div class="fld"><label class="small">Full name</label><input name="name" required value="Ana Pérez"></div><div class="fld"><label class="small">Email</label><input name="email" type="email" required value="ana@example.com"></div><div class="fld"><label class="small">Phone</label><input name="phone" value="+57 300 111 2233"></div><p class="muted" style="margin:0" id="paynote">Staging: payment is simulated, nothing is charged. In production the card form (Stripe) appears here.</p></div>
+   <div class="step"><div class="n">Step 6 of 6</div><h3>Review and confirm</h3><div id="canc" class="muted"></div><button class="btn full" id="pay" type="submit">CONFIRM AND PAY</button><p id="msg"></p><div class="muted">You’ll get your confirmation by email and WhatsApp right away.</div></div></form></div>
+   <aside class="panel"><div class="eyebrow">Villa · Cartagena</div><h3 id="vn">${esc(q.villa)}</h3><div class="small">Price details</div><div id="sum" class="muted">…</div></aside></div>`);
+  const body = () => ({ villaSlug: q.villa, checkIn: q.checkIn, checkOut: q.checkOut, guests: st.guests, addOns: [...st.addOns].map((s) => ({ experienceSlug: s })), insurance: st.insurance });
+  const refresh = async () => {
+    try {
+      const r = await api('/quotes', { method: 'POST', body: body() }); const l = r.lines; $('#vn').textContent = r.villa.name;
+      $('#sum').innerHTML = `<div class="lines"><div><span>${usd(l.avgNightlyCents)} × ${l.nights} nights</span><span>${usd(l.subtotalCents)}</span></div>${r.addOns.map((a) => `<div><span>${esc(a.name)}</span><span>${usd(a.totalCents)}</span></div>`).join('')}${l.insuranceCents ? `<div><span>Travel protection</span><span>${usd(l.insuranceCents)}</span></div>` : ''}<div><span>Service fee</span><span>${usd(l.serviceFeeCents)}</span></div></div><div class="tot" style="margin-top:12px"><span>Total (USD)</span><b>${usd(l.totalCents)}</b></div><p class="muted">${esc(r.villa.bookingMode === 'instant' ? 'Your dates are held for 30 minutes while you pay.' : 'This home is confirmed by a concierge before you are charged.')}</p>`;
+      $('#canc').innerHTML = r.cancellation.map((c) => `${c.refundPercent === 100 ? 'Full refund' : c.refundPercent + '% refund'} until ${fmtDate(c.until)} (${c.daysBeforeArrival} days before arrival).`).join('<br>') + '<br>After that, no refund.';
+      st.mode = r.villa.bookingMode; $('#pay').textContent = st.mode === 'instant' ? 'CONFIRM AND PAY' : 'REQUEST THIS HOME';
+    } catch (e) { $('#sum').innerHTML = `<span class="err">${esc(e.message)}</span>`; }
+    if (!st.insProbe) { st.insProbe = true; try { const r = await api('/quotes', { method: 'POST', body: { ...body(), insurance: true } }); $('#insp').textContent = `+ ${usd(r.insurance.premiumCents)} for the whole group`; $('#disc').textContent = r.insurance.disclosure; } catch {} }
+  };
+  const drawTravelers = () => { $('#trv').classList.toggle('hide', !st.insurance); $('#trvl').innerHTML = Array.from({ length: st.guests }, (_, i) => `<div class="cols2" style="gap:12px;margin-bottom:12px"><div class="fld"><label class="small">${i ? 'Traveler ' + (i + 1) : 'Lead traveler'} · first name</label><input data-f="firstName" data-i="${i}" ${st.insurance ? 'required' : ''}></div><div class="fld"><label class="small">Last name</label><input data-f="lastName" data-i="${i}" ${st.insurance ? 'required' : ''}></div></div>`).join(''); };
+  document.querySelectorAll('[data-exp]').forEach((c) => (c.onchange = () => { c.checked ? st.addOns.add(c.dataset.exp) : st.addOns.delete(c.dataset.exp); c.closest('.opt').classList.toggle('sel', c.checked); refresh(); }));
+  document.querySelectorAll('[name=ins]').forEach((r) => (r.onchange = () => { st.insurance = r.value === '1' && r.checked; document.querySelectorAll('[name=ins]').forEach((x) => x.closest('.opt').classList.toggle('sel', x.checked)); drawTravelers(); refresh(); }));
+  drawTravelers(); refresh();
+  $('#ck').onsubmit = async (e) => {
+    e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)); const msg = $('#msg'); $('#pay').disabled = true; msg.className = ''; msg.textContent = 'Processing…';
+    const b = { ...body(), lead: { name: f.name, email: f.email, phone: f.phone } };
+    if (st.insurance) { b.insuranceDisclosureAccepted = true; b.travelers = Array.from({ length: st.guests }, (_, i) => ({ firstName: $(`[data-f=firstName][data-i="${i}"]`).value, lastName: $(`[data-f=lastName][data-i="${i}"]`).value })); }
+    try {
+      const r = await api('/bookings', { method: 'POST', body: b });
+      if (r.requiresPayment) {
+        // En producción aquí se confirma el pago con Stripe Elements usando r.paymentClientSecret.
+        // En staging (pagos simulados) se dispara el mismo evento que enviaría Stripe.
+        try { await api('/dev/simulate-payment', { method: 'POST', body: { code: r.code } }); }
+        catch { msg.className = 'err'; msg.textContent = 'Stripe Elements aún no está conectado en este front.'; $('#pay').disabled = false; return; }
+      }
+      go(`/trip?code=${r.code}&token=${r.accessToken}`);
+    } catch (err) { msg.className = 'err'; msg.textContent = err.code === 'unavailable' ? 'Sorry, those dates were just taken. Please pick other dates.' : err.message; $('#pay').disabled = false; }
+  };
+}
+
+/* ---------- Trip page ---------- */
+async function trip() {
+  const q = qs();
+  try {
+    const b = await api(`/bookings/${encodeURIComponent(q.code)}?token=${encodeURIComponent(q.token)}`);
+    const conf = b.status === 'confirmed';
+    shell(`<section class="blk"><div class="eyebrow">${conf ? 'Booking confirmed' : b.status === 'requested' ? 'Request received' : esc(b.status)}</div><h1 style="font-weight:600;font-size:50px;margin:12px 0">${conf ? 'You’re all set.' : 'Thank you.'}</h1>
+    <p class="muted">Reference <b id="bcode">${esc(b.code)}</b>${b.villa ? ` · ${esc(b.villa.name)} · ${fmtDate(b.checkIn)} – ${fmtDate(b.checkOut)} · ${b.guests} guests` : ''}</p>
+    <div class="step" style="max-width:560px"><div class="lines"><div><span>Subtotal</span><span>${usd(b.totals.subtotalCents)}</span></div>${b.totals.addOnsCents ? `<div><span>Experiences</span><span>${usd(b.totals.addOnsCents)}</span></div>` : ''}${b.totals.insuranceCents ? `<div><span>Travel protection</span><span>${usd(b.totals.insuranceCents)}</span></div>` : ''}<div><span>Service fee</span><span>${usd(b.totals.serviceFeeCents)}</span></div></div><div class="tot"><span>Total paid</span><b>${usd(b.totals.totalCents)}</b></div>
+    <div class="muted">Payment: ${esc(b.paymentStatus)}${b.villa ? ` · Check-in ${esc(b.villa.checkInTime)} · Check-out ${esc(b.villa.checkOutTime)}` : ''}</div>${conf && b.villa?.exactAddress ? `<div>Address: ${esc(b.villa.exactAddress)}</div>` : ''}
+    ${['confirmed', 'requested', 'pending_payment'].includes(b.status) ? '<button class="btn out" id="cx">Cancel booking</button>' : ''}<p id="cm"></p></div><a class="btn" href="/villas" data-link>Back to villas</a></section>`);
+    const cx = $('#cx'); if (cx) cx.onclick = async () => { if (!confirm('Cancel this booking?')) return; try { const r = await api(`/bookings/${q.code}/cancel?token=${q.token}`, { method: 'POST' }); $('#cm').className = 'ok'; $('#cm').textContent = `Cancelled. Refund: ${r.refundPercent}% (${usd(r.refundCents)}).`; cx.remove(); } catch (e) { $('#cm').className = 'err'; $('#cm').textContent = e.message; } };
+  } catch { shell('<section class="blk"><h2>Booking not found</h2></section>'); }
+}
+
+function route() {
+  const p = location.pathname;
+  if (p === '/' || p === '/villas') return listing();
+  const m = p.match(/^\/villas\/([a-z0-9-]+)$/); if (m) return villa(m[1]);
+  if (p === '/checkout') return checkout();
+  if (p === '/trip') return trip();
+  shell('<section class="blk"><h2>Page not found</h2><a href="/villas" data-link>Villas</a></section>');
+}
+route();
