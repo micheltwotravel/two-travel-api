@@ -1,0 +1,17 @@
+# Staging local: Postgres real + la API con datos de ejemplo y pagos simulados.
+#   docker compose up --build   ->  http://localhost:3000/playground
+services:
+  db:
+    image: postgres:16
+    environment: { POSTGRES_USER: tt, POSTGRES_PASSWORD: tt, POSTGRES_DB: twotravel }
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U tt -d twotravel"], interval: 3s, retries: 20 }
+  api:
+    build: .
+    depends_on: { db: { condition: service_healthy } }
+    ports: ["3000:3000"]
+    environment:
+      NODE_ENV: staging
+      DATABASE_URL: postgres://tt:tt@db:5432/twotravel
+      DEMO_SEED: "true"
+      CORS_ORIGINS: http://localhost:3000
+      ADMIN_API_KEY: staging-admin-key-change-me-please

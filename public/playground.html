@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Two Travel API · Playground</title>
+<style>
+:root{--night:#0e0e0e;--gold:#d6c27a;--ivory:#faf6ef;--cream:#efe6df;--muted:#4f493f;--teal:#1d3a31;--line:#c9bba0}
+*{box-sizing:border-box}body{margin:0;background:var(--ivory);color:var(--night);font:16px/1.5 system-ui,sans-serif}
+header{background:var(--night);color:var(--ivory);padding:20px 32px}header b{color:var(--gold)}header p{margin:4px 0 0;color:#b9af9c;font-size:14px}
+main{max-width:980px;margin:0 auto;padding:24px 20px 80px}
+.step{background:#fff;border:1px solid var(--line);border-radius:12px;padding:20px;margin:18px 0}
+.step h2{margin:0 0 4px;font-size:18px}.step h2 span{display:inline-block;width:26px;height:26px;border-radius:50%;background:var(--teal);color:#fff;text-align:center;line-height:26px;font-size:14px;margin-right:8px}
+.step p.hint{margin:0 0 12px;color:var(--muted);font-size:14px}
+label{display:inline-block;margin:0 12px 8px 0;font-size:13px;color:var(--muted)}label input,label select{display:block;margin-top:2px;padding:8px;border:1px solid var(--line);border-radius:6px;font:inherit}
+button{background:var(--gold);border:0;border-radius:6px;padding:10px 18px;font:inherit;cursor:pointer;margin:4px 8px 0 0}button.alt{background:transparent;border:1px solid var(--night)}button:disabled{opacity:.4;cursor:not-allowed}
+.sum{background:var(--cream);border-radius:8px;padding:12px 14px;margin-top:12px;font-size:15px}.sum:empty{display:none}
+details{margin-top:10px}summary{cursor:pointer;color:var(--muted);font-size:13px}pre{background:var(--night);color:#e8dfc5;padding:12px;border-radius:8px;overflow:auto;font-size:12px;max-height:260px}
+.ok{color:#1d6b3a}.bad{color:#a02020}code{background:var(--cream);padding:1px 5px;border-radius:4px}
+</style></head><body>
+<header><b>Two Travel</b> · API Playground<p>Recorrido guiado de una reserva, de punta a punta. Los pagos son simulados: no se cobra nada.</p></header>
+<main>
+<section class="step"><h2><span>1</span>Ver villas</h2><p class="hint">Lo que alimenta la página "Private Villas in Cartagena" (<code>GET /v1/villas</code>).</p>
+<label>Huéspedes<input id="guests" type="number" min="1" value="8"></label><label>Llegada<input id="ci" type="date"></label><label>Salida<input id="co" type="date"></label>
+<br><button id="b1">Buscar villas</button><div class="sum" id="s1"></div><details><summary>Ver respuesta de la API</summary><pre id="r1"></pre></details></section>
+
+<section class="step"><h2><span>2</span>Cotizar</h2><p class="hint">El panel "Price details" del checkout, con experiencias y seguro opcionales (<code>POST /v1/quotes</code>).</p>
+<label><input type="checkbox" id="boat"> Rosario Islands en barco privado</label> <label><input type="checkbox" id="ins"> Protección de viaje (simulada)</label>
+<br><button id="b2" disabled>Cotizar</button><div class="sum" id="s2"></div><details><summary>Ver respuesta de la API</summary><pre id="r2"></pre></details></section>
+
+<section class="step"><h2><span>3</span>Reservar</h2><p class="hint">Crea la reserva, bloquea las fechas 30 min y prepara el pago (<code>POST /v1/bookings</code>).</p>
+<label>Nombre<input id="name" value="Ana Pérez"></label><label>Email<input id="email" value="ana@example.com"></label>
+<br><button id="b3" disabled>Crear reserva</button><div class="sum" id="s3"></div><details><summary>Ver respuesta de la API</summary><pre id="r3"></pre></details></section>
+
+<section class="step"><h2><span>4</span>Pagar (simulado)</h2><p class="hint">En producción esto lo hace Stripe y avisa por webhook. Aquí lo simulamos con un botón.</p>
+<button id="b4" disabled>Simular pago exitoso</button><button id="b4f" class="alt" disabled>Simular pago fallido</button><div class="sum" id="s4"></div><details><summary>Ver respuesta de la API</summary><pre id="r4"></pre></details></section>
+
+<section class="step"><h2><span>5</span>Ver la reserva</h2><p class="hint">La "trip page": solo se ve con el código y el token (<code>GET /v1/bookings/:code</code>). La dirección exacta aparece solo si está confirmada.</p>
+<button id="b5" disabled>Ver reserva</button><div class="sum" id="s5"></div><details><summary>Ver respuesta de la API</summary><pre id="r5"></pre></details></section>
+
+<section class="step"><h2><span>6</span>Cancelar y reembolsar</h2><p class="hint">Aplica la política de cancelación de la villa (<code>POST /v1/bookings/:code/cancel</code>) y libera las fechas.</p>
+<button id="b6" class="alt" disabled>Cancelar reserva</button><div class="sum" id="s6"></div><details><summary>Ver respuesta de la API</summary><pre id="r6"></pre></details></section>
+</main>
+<script>
+const $=id=>document.getElementById(id),usd=c=>'$'+(c/100).toLocaleString('en-US',{minimumFractionDigits:2});
+const iso=n=>new Date(Date.now()+n*864e5).toISOString().slice(0,10);
+$('ci').value=iso(60);$('co').value=iso(64);
+let villa='casa-cuartel',code=null,token=null;
+async function api(n,method,url,body){const r=await fetch(url,{method,headers:{'content-type':'application/json'},body:body?JSON.stringify(body):undefined});const j=await r.json().catch(()=>({}));$('r'+n).textContent=r.status+' '+JSON.stringify(j,null,2);return{ok:r.ok,j}}
+const say=(n,html,ok=true)=>{$('s'+n).innerHTML='<span class="'+(ok?'ok':'bad')+'">'+html+'</span>'};
+const dates=()=>({checkIn:$('ci').value,checkOut:$('co').value,guests:+$('guests').value});
+$('b1').onclick=async()=>{const d=dates(),{ok,j}=await api(1,'GET',`/v1/villas?destination=cartagena&checkIn=${d.checkIn}&checkOut=${d.checkOut}&guests=${d.guests}`);
+ if(!ok)return say(1,j.error?.message||'Error',false);if(!j.items.length)return say(1,'Ninguna villa disponible en esas fechas (prueba otras).',false);
+ villa=j.items[0].slug;say(1,`${j.total} villa(s): <b>${j.items[0].name}</b> · ${j.items[0].bedrooms} hab · hasta ${j.items[0].sleeps} huéspedes`+(j.items[0].quote?` · total desde ${usd(j.items[0].quote.totalCents)}`:''));$('b2').disabled=false};
+const quoteBody=()=>({villaSlug:villa,...dates(),addOns:$('boat').checked?[{experienceSlug:'rosario-islands-private-boat'}]:[],insurance:$('ins').checked});
+$('b2').onclick=async()=>{const{ok,j}=await api(2,'POST','/v1/quotes',quoteBody());if(!ok)return say(2,j.error?.message||'Error',false);const l=j.lines;
+ say(2,`${l.nights} noches: ${usd(l.subtotalCents)} · fee de servicio ${usd(l.serviceFeeCents)}`+(l.addOnsCents?` · experiencias ${usd(l.addOnsCents)}`:'')+(l.insuranceCents?` · seguro ${usd(l.insuranceCents)}`:'')+`<br><b>Total ${usd(l.totalCents)}</b>`);$('b3').disabled=false};
+$('b3').onclick=async()=>{const b={...quoteBody(),lead:{name:$('name').value,email:$('email').value}};if(b.insurance){b.insuranceDisclosureAccepted=true;b.travelers=Array.from({length:b.guests},(_,i)=>({firstName:i?'Viajero':$('name').value.split(' ')[0],lastName:String(i+1)}))}
+ const{ok,j}=await api(3,'POST','/v1/bookings',b);if(!ok)return say(3,j.error?.message||'Error',false);code=j.code;token=j.accessToken;
+ say(3,`Reserva <b>${code}</b> creada (${j.status}). Fechas retenidas hasta ${new Date(j.expiresAt).toLocaleTimeString()}. Total ${usd(j.totalCents)}`);['b4','b4f','b5','b6'].forEach(i=>$(i).disabled=false)};
+const sim=async o=>{const{ok,j}=await api(4,'POST','/v1/dev/simulate-payment',{code,outcome:o});say(4,ok?(o==='success'?'Pago recibido: reserva confirmada ✔':'Pago fallido: las fechas siguen retenidas hasta que venza el hold'):(j.error?.message||'Error'),ok)};
+$('b4').onclick=()=>sim('success');$('b4f').onclick=()=>sim('fail');
+$('b5').onclick=async()=>{const{ok,j}=await api(5,'GET',`/v1/bookings/${code}?token=${token}`);if(!ok)return say(5,j.error?.message||'Error',false);
+ say(5,`Estado: <b>${j.status}</b> · pago: ${j.paymentStatus} · ${j.villa?.name}. Dirección exacta: ${j.villa?.exactAddress||(j.status==='confirmed'?'(la villa de ejemplo no tiene dirección cargada)':'se comparte al confirmar')}`)};
+$('b6').onclick=async()=>{const{ok,j}=await api(6,'POST',`/v1/bookings/${code}/cancel?token=${token}`);if(!ok)return say(6,j.error?.message||'Error',false);say(6,`Cancelada. Reembolso: ${j.refundPercent}% (${usd(j.refundCents)}). Las fechas quedaron libres otra vez.`)};
+</script></body></html>
