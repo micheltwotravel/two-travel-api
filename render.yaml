@@ -1,0 +1,17 @@
+# Staging público en Render (Blueprint): sube el repo a GitHub, en Render elige "New > Blueprint" y apunta a este repo.
+# Verifica los planes/precios vigentes en Render antes de aplicar.
+services:
+  - type: web
+    name: two-travel-staging
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - { key: NODE_ENV, value: staging }
+      - { key: DEMO_SEED, value: "true" }
+      - { key: DATABASE_URL, fromDatabase: { name: two-travel-db, property: connectionString } }
+      - { key: ADMIN_API_KEY, generateValue: true }
+      - { key: CORS_ORIGINS, value: "https://two-travel-staging.onrender.com" }
+databases:
+  - name: two-travel-db
+    plan: free
