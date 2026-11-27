@@ -25,6 +25,11 @@ const schema = z.object({
   HUBSPOT_DEAL_STAGE_ID: z.string().default('appointmentscheduled'), // etapa inicial; cambiar por el ID real de la etapa
   // Notificaciones salientes (opcional): URL que recibe eventos del outbox
   OUTBOX_WEBHOOK_URL: z.string().optional(),
+  // Envío directo (opcional). Si están, tienen prioridad sobre el webhook para ese canal.
+  RESEND_API_KEY: z.string().optional(), // email vía Resend (el dominio de EMAIL_FROM debe estar verificado en Resend)
+  EMAIL_FROM: z.string().default('Two Travel <reservations@two.travel>'),
+  WHATSAPP_TOKEN: z.string().optional(), // WhatsApp Cloud API (Meta)
+  WHATSAPP_PHONE_NUMBER_ID: z.string().optional(),
 });
 
 export type Config = z.infer<typeof schema>;

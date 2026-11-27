@@ -10,8 +10,14 @@ import { syncIcal } from '../domain/ical.js';
 
 const date = z.string().refine(isIsoDate, 'YYYY-MM-DD');
 const tier = z.object({ daysBeforeArrival: z.number().int().min(0), refundPercent: z.number().int().min(0).max(100) });
-const photos = z.array(z.object({ url: z.url(), alt: z.string().default('') }));
+const photoUrl = z.string().refine((u) => /^\/v1\/media\/[0-9a-f-]{36}$/.test(u) || z.url().safeParse(u).success, 'URL absoluta o /v1/media/:id');
+const photos = z.array(z.object({ url: photoUrl, alt: z.string().default('') }));
 const seo = z.object({ title: z.string().optional(), description: z.string().optional() });
+const matchesType = (b: Buffer, t: string) =>
+  t === 'image/png' ? b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))
+  : t === 'image/jpeg' ? b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff
+  : t === 'image/webp' ? b.subarray(0, 4).toString() === 'RIFF' && b.subarray(8, 12).toString() === 'WEBP'
+  : b.subarray(4, 12).toString().startsWith('ftypavif');
 const status = z.enum(['draft', 'published']);
 
 const villaSchema = z.object({
@@ -119,6 +125,18 @@ export const adminRoutes = (ctx: Ctx): FastifyPluginAsync => async (app) => {
     const [row] = await db.insert(s.villaBlocks).values({ villaId: v.id, ...b }).returning();
     return reply.code(201).send(row);
   });
+  // Subida de imágenes: JSON con base64 (sin dependencias extra). Máx. 5 MB; solo png/jpeg/webp/avif (nunca SVG).
+  app.post('/media', { bodyLimit: 8_000_000 }, async (req, reply) => {
+    const b = z.object({ contentType: z.enum(['image/png', 'image/jpeg', 'image/webp', 'image/avif']), dataBase64: z.string().min(16), alt: z.string().max(300).default('') }).parse(req.body);
+    const buf = Buffer.from(b.dataBase64.replace(/^data:[^,]+,/, ''), 'base64');
+    if (buf.length > 5_000_000) throw new AppError(413, 'file_too_large', 'Máximo 5 MB');
+    if (!matchesType(buf, b.contentType)) throw new AppError(400, 'bad_image', 'El contenido no coincide con el tipo de imagen');
+    const [m] = await db.insert(s.media).values({ url: '', alt: b.alt, contentType: b.contentType, data: buf }).returning({ id: s.media.id });
+    const url = `/v1/media/${m!.id}`;
+    await db.update(s.media).set({ url }).where(eq(s.media.id, m!.id));
+    return reply.code(201).send({ id: m!.id, url, alt: b.alt, bytes: buf.length });
+  });
+
   app.post('/villas/:slug/ical-sync', async (req) => {
     const { slug } = req.params as { slug: string };
     const [v] = await db.select({ id: s.villas.id, urls: s.villas.icalImportUrls }).from(s.villas).where(eq(s.villas.slug, slug)).limit(1);

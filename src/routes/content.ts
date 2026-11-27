@@ -1,5 +1,5 @@
 import type { FastifyPluginAsync } from 'fastify';
-import { and, eq } from 'drizzle-orm';
+import { and, desc, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import * as s from '../db/schema.js';
 import type { Ctx } from '../domain/bookings.js';
@@ -31,6 +31,12 @@ export const contentRoutes = (ctx: Ctx): FastifyPluginAsync => async (app) => {
     }).returning({ id: s.leads.id });
     await db.insert(s.outbox).values({ channel: 'webhook', topic: 'lead.created', payload: { leadId: lead!.id, source: b.source, leadName: b.name, email: b.email, phone: b.phone, destination: b.destination } });
     return reply.code(201).send({ ok: true, id: lead!.id });
+  });
+
+  // CMS: listado de páginas publicadas (Journal)
+  app.get('/pages', async () => {
+    const rows = await db.select({ slug: s.pages.slug, title: s.pages.title, seo: s.pages.seo, publishedAt: s.pages.publishedAt }).from(s.pages).where(eq(s.pages.status, 'published')).orderBy(desc(s.pages.publishedAt));
+    return { items: rows.map((r) => ({ slug: r.slug, title: r.title, description: r.seo.description ?? null, publishedAt: r.publishedAt })) };
   });
 
   // CMS: página por slug (admite slugs con "/")

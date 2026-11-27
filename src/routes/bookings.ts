@@ -1,7 +1,7 @@
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import { buildQuote, cancelBooking, createBooking, getBookingByCode, handlePaymentEvent, type Ctx } from '../domain/bookings.js';
-import { createExperienceRequest } from '../domain/experienceBookings.js';
+import { createExperienceRequest, addItemToBooking } from '../domain/experienceBookings.js';
 import { isIsoDate } from '../lib/dates.js';
 import { AppError } from '../lib/errors.js';
 
@@ -35,6 +35,10 @@ export const bookingRoutes = (ctx: Ctx): FastifyPluginAsync => async (app) => {
 
   const tokenQ = z.object({ token: z.string().min(10) });
   app.get<{ Params: { code: string } }>('/bookings/:code', async (req) => getBookingByCode(ctx.db, req.params.code.toUpperCase(), tokenQ.parse(req.query).token));
+  app.post<{ Params: { code: string } }>('/bookings/:code/items', { config: { rateLimit: { max: 20, timeWindow: '1 minute' } } }, async (req, reply) => {
+    const b = z.object({ experienceSlug: z.string(), date, guests: z.number().int().min(1), format: z.enum(['private', 'shared']).optional(), units: z.number().int().min(1).optional() }).parse(req.body);
+    return reply.code(201).send(await addItemToBooking(ctx, req.params.code.toUpperCase(), tokenQ.parse(req.query).token, b));
+  });
   app.post<{ Params: { code: string } }>('/bookings/:code/cancel', async (req) => cancelBooking(ctx, req.params.code.toUpperCase(), tokenQ.parse(req.query).token));
 };
 

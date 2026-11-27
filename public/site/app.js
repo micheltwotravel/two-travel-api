@@ -15,7 +15,7 @@ window.addEventListener('popstate', route);
 const qs = () => Object.fromEntries(new URLSearchParams(location.search));
 const app = $('#app');
 
-const NAV = [['Destinations', '/'], ['Villas', '/villas'], ['Boats', '/boats'], ['Experiences', '/experiences'], ['Services', '/services'], ['Occasions', null], ['Journal', null]];
+const NAV = [['Destinations', '/'], ['Villas', '/villas'], ['Boats', '/boats'], ['Experiences', '/experiences'], ['Services', '/services'], ['Occasions', '/occasions'], ['Journal', '/journal']];
 const nav = () => `<nav class="nav"><a class="logo" href="/" data-link>TWO TRAVEL</a><ul>${NAV.map(([n, h]) => `<li><a href="${h ?? '#'}" ${h ? 'data-link' : 'data-soon'}>${n}</a></li>`).join('')}</ul><button class="btn" data-plan>PLAN YOUR TRIP</button></nav>`;
 const footer = () => `<footer><div class="cols"><div style="max-width:282px"><div class="logo" style="color:var(--gold);font:600 22px 'Playfair Display',serif;margin-bottom:24px">TWO TRAVEL</div><p>Luxury travel concierge for groups in Colombia and Mexico, since 2016.</p></div>
 <div><h4>Destinations</h4><p>Cartagena</p><p>Medellin</p><p>Mexico City</p><p>Tulum</p><p>Cabo San Lucas</p></div><div><h4>Experiences</h4><p>Villas</p><p>Boats</p><p>Weddings</p><p>Events</p></div>
@@ -171,7 +171,17 @@ async function trip() {
     <p class="muted">Reference <b id="bcode">${esc(b.code)}</b>${b.villa ? ` · ${esc(b.villa.name)} · ${fmtDate(b.checkIn)} – ${fmtDate(b.checkOut)} · ${b.guests} guests` : ''}</p>
     <div class="step" style="max-width:560px"><div class="lines"><div><span>Subtotal</span><span>${usd(b.totals.subtotalCents)}</span></div>${b.totals.addOnsCents ? `<div><span>Experiences</span><span>${usd(b.totals.addOnsCents)}</span></div>` : ''}${b.totals.insuranceCents ? `<div><span>Travel protection</span><span>${usd(b.totals.insuranceCents)}</span></div>` : ''}<div><span>Service fee</span><span>${usd(b.totals.serviceFeeCents)}</span></div></div><div class="tot"><span>${conf ? 'Total paid' : 'Estimated total'}</span><b>${usd(b.totals.totalCents)}</b></div>
     <div class="muted">Payment: ${esc(b.paymentStatus)}${b.villa ? ` · Check-in ${esc(b.villa.checkInTime)} · Check-out ${esc(b.villa.checkOutTime)}` : ''}</div>${conf && b.villa?.exactAddress ? `<div>Address: ${esc(b.villa.exactAddress)}</div>` : ''}
+    ${b.items?.length ? `<div><b>Extras</b>${b.items.map((i) => `<div class="muted">${esc(i.name)}${i.date ? ' · ' + fmtDate(i.date) : ''} · ${i.status === 'requested' && b.villa ? 'requested, a concierge will confirm and bill separately' : usd(i.totalCents)}</div>`).join('')}</div>` : ''}
+    ${b.villa && ['confirmed', 'requested'].includes(b.status) ? `<form id="ax" class="step" style="margin:0"><b>Add to your trip</b><div class="fld"><label class="small">Boat or experience</label><select name="slug" id="axs"></select></div><div class="row2"><div class="fld"><label class="small">Date</label><input type="date" name="date" min="${b.checkIn}" max="${b.checkOut}" required></div><div class="fld"><label class="small">Guests</label><input type="number" name="guests" min="1" value="${b.guests}" required></div></div><button class="btn out">REQUEST EXTRA</button><p id="axm" class="muted" style="margin:0">Nothing is charged now. A concierge confirms availability first.</p></form>` : ''}
     ${['confirmed', 'requested', 'pending_payment'].includes(b.status) ? '<button class="btn out" id="cx">Cancel booking</button>' : ''}<p id="cm"></p></div><a class="btn" href="/villas" data-link>Back to villas</a></section>`);
+    const ax = $('#ax');
+    if (ax) {
+      api('/experiences?limit=24').then((r) => { $('#axs').innerHTML = r.items.map((e) => `<option value="${esc(e.slug)}">${esc(e.name)} · ${priceOf(e)}</option>`).join(''); }).catch(() => {});
+      ax.onsubmit = async (ev) => {
+        ev.preventDefault(); const d = new FormData(ax);
+        try { const r = await api(`/bookings/${encodeURIComponent(q.code)}/items?token=${encodeURIComponent(q.token)}`, { method: 'POST', body: { experienceSlug: d.get('slug'), date: d.get('date'), guests: Number(d.get('guests')) } }); $('#axm').className = 'ok'; $('#axm').textContent = `Requested. Estimate ${usd(r.estimateCents)}. We will contact you to confirm.`; setTimeout(trip, 1500); } catch (er) { $('#axm').className = 'err'; $('#axm').textContent = er.message; }
+      };
+    }
     const cx = $('#cx'); if (cx) cx.onclick = async () => { if (!confirm('Cancel this booking?')) return; try { const r = await api(`/bookings/${q.code}/cancel?token=${q.token}`, { method: 'POST' }); $('#cm').className = 'ok'; $('#cm').textContent = `Cancelled. Refund: ${r.refundPercent}% (${usd(r.refundCents)}).`; cx.remove(); } catch (e) { $('#cm').className = 'err'; $('#cm').textContent = e.message; } };
   } catch { shell('<section class="blk"><h2>Booking not found</h2></section>'); }
 }
@@ -235,10 +245,31 @@ async function product(kind, slug) {
   };
 }
 
+const OCCASIONS = [['Weddings', 'Ceremony, dinner and stay for your whole group, planned end to end.'], ['Birthdays', 'A private villa, a chef and a boat day for the milestone.'], ['Bachelor & bachelorette', 'Villa, boat and nights out, with one team handling logistics.'], ['Corporate retreats', 'Meeting space, group activities and transfers for your team.']];
+function occasions() {
+  shell(`<header class="hero"><div class="in"><div class="crumbs"><a href="/" data-link>Home</a> / Occasions</div><h1>Celebrate in Colombia</h1><p>Tell us what you are celebrating and a concierge will design the trip.</p></div></header>
+  <section class="blk"><div class="grid">${OCCASIONS.map(([t, d]) => `<div class="card"><div class="ph">${esc(t)}</div><h3>${esc(t)}</h3><div class="muted">${esc(d)}</div><button class="btn out" data-plan>PLAN YOUR TRIP</button></div>`).join('')}</div></section>`, true);
+}
+const md = (t) => String(t ?? '').split(/\n{2,}/).map((p) => `<p>${esc(p)}</p>`).join('');
+async function journal(slug) {
+  if (!slug) {
+    shell(`<header class="hero"><div class="in"><div class="crumbs"><a href="/" data-link>Home</a> / Journal</div><h1>Journal</h1><p>Guides and ideas for planning your trip.</p></div></header><section class="blk"><div class="grid" id="jl"><p class="muted">Loading…</p></div></section>`, true);
+    try { const r = await api('/pages'); $('#jl').innerHTML = r.items.length ? r.items.map((a) => `<a class="card" href="/journal/${esc(a.slug)}" data-link><div class="ph">Journal</div><h3>${esc(a.title)}</h3><div class="muted">${esc(a.description ?? '')}</div></a>`).join('') : '<p class="muted">No articles yet.</p>'; } catch { $('#jl').innerHTML = '<p class="err">Could not load the journal.</p>'; }
+    return;
+  }
+  try {
+    const a = await api(`/pages/${slug}`);
+    shell(`<section class="blk" style="max-width:820px"><div class="crumbs muted"><a href="/journal" data-link>Journal</a> / ${esc(a.title)}</div><h1 style="font-weight:600;font-size:46px;margin:12px 0 24px">${esc(a.title)}</h1>${a.blocks.filter((b) => b.type === 'rich_text').map((b) => md(b.data.markdown)).join('')}<p><button class="btn" data-plan>PLAN YOUR TRIP</button></p></section>`);
+  } catch { shell('<section class="blk"><h2>Article not found</h2><p><a href="/journal" data-link>Back to the journal</a></p></section>'); }
+}
+
 function route() {
   const p = location.pathname;
   if (p === '/') return home();
   if (p === '/villas') return listing();
+  if (p === '/occasions') return occasions();
+  if (p === '/journal') return journal();
+  const jm = p.match(/^\/journal\/([a-z0-9/-]+)$/); if (jm) return journal(jm[1]);
   const pl = p.match(/^\/(experiences|boats|services)$/); if (pl) return products({ experiences: 'experience', boats: 'boat', services: 'service' }[pl[1]]);
   const pd = p.match(/^\/(experiences|boats|services)\/([a-z0-9-]+)$/); if (pd) return product(null, pd[2]);
   const m = p.match(/^\/villas\/([a-z0-9-]+)$/); if (m) return villa(m[1]);

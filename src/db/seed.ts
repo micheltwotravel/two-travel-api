@@ -65,6 +65,11 @@ export async function seed(db: Db) {
     blocks: [{ type: 'rich_text', data: { markdown: '[Short, unique guide to the best areas for villas in Cartagena: what each neighborhood is like and who it suits.]' } }],
     seo: { title: 'Where to stay in Cartagena | Two Travel' }, destinationId,
   }).onConflictDoNothing();
+  await db.insert(s.pages).values({
+    slug: 'best-time-to-visit-cartagena', title: 'Best time to visit Cartagena', status: 'published', publishedAt: new Date(Date.now() - 86_400_000),
+    blocks: [{ type: 'rich_text', data: { markdown: '[Sample article. Final copy comes from the editorial team.]' } }],
+    seo: { title: 'Best time to visit Cartagena | Two Travel', description: 'When to go, what to expect and how to plan around the seasons.' }, destinationId,
+  }).onConflictDoNothing();
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

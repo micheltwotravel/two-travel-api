@@ -185,7 +185,7 @@ export async function getBookingByCode(db: Db, code: string, token: string) {
   const [b] = await db.select().from(s.bookings).where(eq(s.bookings.code, code)).limit(1);
   if (!b || !safeEqual(b.accessToken, token)) throw notFound('Reserva'); // mismo error para no revelar códigos válidos
   const [villa] = b.villaId ? await db.select().from(s.villas).where(eq(s.villas.id, b.villaId)).limit(1) : [];
-  const items = await db.select({ name: s.experiences.name, slug: s.experiences.slug, format: s.bookingItems.format, date: s.bookingItems.date, quantity: s.bookingItems.quantity, totalCents: s.bookingItems.totalCents })
+  const items = await db.select({ name: s.experiences.name, slug: s.experiences.slug, format: s.bookingItems.format, date: s.bookingItems.date, quantity: s.bookingItems.quantity, totalCents: s.bookingItems.totalCents, status: s.bookingItems.status })
     .from(s.bookingItems).innerJoin(s.experiences, eq(s.experiences.id, s.bookingItems.experienceId)).where(eq(s.bookingItems.bookingId, b.id));
   const confirmed = b.status === 'confirmed';
   return {

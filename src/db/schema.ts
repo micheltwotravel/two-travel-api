@@ -1,6 +1,8 @@
 import {
-  pgTable, text, integer, boolean, timestamp, date, jsonb, uuid, pgEnum, index, uniqueIndex, numeric,
+  pgTable, customType, text, integer, boolean, timestamp, date, jsonb, uuid, pgEnum, index, uniqueIndex, numeric,
 } from 'drizzle-orm/pg-core';
+
+const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => 'bytea' });
 
 export const productKind = pgEnum('product_kind', ['experience', 'boat', 'service']);
 export const pricingUnit = pgEnum('pricing_unit', ['per_person', 'per_boat', 'per_group']);
@@ -33,6 +35,9 @@ export const media = pgTable('media', {
   alt: text('alt').notNull().default(''),
   width: integer('width'),
   height: integer('height'),
+  // Imágenes subidas al backend (url = /v1/media/:id). Las externas solo guardan url.
+  contentType: text('content_type'),
+  data: bytea('data'),
   createdAt: createdAt(),
 });
 
@@ -205,6 +210,8 @@ export const bookingItems = pgTable('booking_items', {
   quantity: integer('quantity').notNull().default(1), // personas o barcos según pricing_unit
   unitPriceCents: integer('unit_price_cents').notNull(),
   totalCents: integer('total_cents').notNull(),
+  // included = parte del total de la reserva; requested = agregado después, un concierge confirma y cobra aparte
+  status: text('status').notNull().default('included'),
 });
 
 /** Paso 4: datos de cada viajero (requeridos por la aseguradora). */

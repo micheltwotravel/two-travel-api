@@ -16,7 +16,7 @@ export const devRoutes = (ctx: Ctx, _mock: MockProvider): FastifyPluginAsync => 
   const site = new URL('../../public/site/', import.meta.url);
   const csp = "default-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; script-src 'self'; connect-src 'self'; img-src 'self' data:";
   const index = async (_req: unknown, reply: any) => reply.type('text/html; charset=utf-8').header('content-security-policy', csp).send(await readFile(new URL('index.html', site), 'utf8'));
-  for (const p of ['/', '/villas', '/villas/:slug', '/checkout', '/trip', '/experiences', '/boats', '/services', '/experiences/:slug', '/boats/:slug', '/services/:slug']) app.get(p, index);
+  for (const p of ['/', '/villas', '/villas/:slug', '/checkout', '/trip', '/experiences', '/boats', '/services', '/experiences/:slug', '/boats/:slug', '/services/:slug', '/occasions', '/journal', '/journal/:slug']) app.get(p, index);
   app.get('/site/:file', async (req, reply) => {
     const f = (req.params as { file: string }).file;
     if (!['app.js', 'style.css'].includes(f)) throw notFound('Archivo');

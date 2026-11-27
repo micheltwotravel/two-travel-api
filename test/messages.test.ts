@@ -32,3 +32,32 @@ describe('mensajes', () => {
     expect(body.message.text).toContain('Hi Luis');
   });
 });
+
+describe('envío directo', () => {
+  const calls: { url: string; body: any; auth: string }[] = [];
+  const fake = (async (url: any, init: any) => { calls.push({ url: String(url), body: JSON.parse(init.body), auth: init.headers.authorization }); return new Response('{}'); }) as typeof fetch;
+  it('email por Resend y WhatsApp por Cloud API cuando hay credenciales; el resto no sale', async () => {
+    const { ctx } = await testApp({ RESEND_API_KEY: 're_test', WHATSAPP_TOKEN: 'wa_test', WHATSAPP_PHONE_NUMBER_ID: '123' });
+    await ctx.db.insert(s.outbox).values([
+      { channel: 'email', topic: 'booking.confirmed', payload: { code: 'TT-1', token: 't', leadName: 'Ana', leadEmail: 'ana@example.com' } },
+      { channel: 'whatsapp', topic: 'booking.confirmed', payload: { code: 'TT-1', token: 't', leadName: 'Ana', phone: '+57 300 111 2233' } },
+      { channel: 'webhook', topic: 'lead.created', payload: { leadId: 'x' } },
+    ]);
+    expect(await processOutbox(ctx.db, ctx.cfg, fake)).toBe(2);
+    expect(calls[0]!.url).toBe('https://api.resend.com/emails');
+    expect(calls[0]!.auth).toBe('Bearer re_test');
+    expect(calls[0]!.body.to).toEqual(['ana@example.com']);
+    expect(calls[1]!.url).toContain('/123/messages');
+    expect(calls[1]!.body.to).toBe('573001112233');
+  });
+  it('un error del proveedor deja el evento pendiente con el error registrado', async () => {
+    const { ctx } = await testApp({ RESEND_API_KEY: 're_test' });
+    await ctx.db.insert(s.outbox).values({ channel: 'email', topic: 'booking.cancelled', payload: { code: 'A', leadEmail: 'a@b.co', refundCents: 0 } });
+    const bad = (async () => new Response('forbidden', { status: 403 })) as typeof fetch;
+    expect(await processOutbox(ctx.db, ctx.cfg, bad)).toBe(0);
+    const [row] = await ctx.db.select().from(s.outbox);
+    expect(row!.sentAt).toBeNull();
+    expect(row!.attempts).toBe(1);
+    expect(row!.lastError).toContain('403');
+  });
+});

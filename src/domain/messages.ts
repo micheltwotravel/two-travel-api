@@ -37,6 +37,8 @@ export function renderMessage(channel: string, topic: string, p: Record<string, 
         subject: `Booking cancelled · ${code}`,
         text: `Hi ${name},\n\nYour booking ${code} has been cancelled.${typeof p.refundCents === 'number' && p.refundCents > 0 ? ` A refund of ${usd(p.refundCents)} is on its way to your original payment method.` : ' No refund applies under the cancellation policy.'}${sign}`,
       };
+    case 'booking.addon_requested':
+      return { subject: `Extra requested · ${code}`, text: `Hi ${name},\n\nWe received your request to add ${str(p.experience, 'an experience')}${p.date ? ` on ${p.date}` : ''} to booking ${code}${typeof p.estimateCents === 'number' ? ` (estimate ${usd(p.estimateCents)})` : ''}. A concierge will confirm availability and send you the payment details. Nothing has been charged.${sign}` };
     case 'lead.created':
       return { subject: 'We got your message', text: `Hi ${name},\n\nThanks for reaching out. A Two Travel concierge will contact you shortly.${sign}` };
     default:

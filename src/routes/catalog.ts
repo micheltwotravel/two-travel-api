@@ -108,6 +108,13 @@ export const catalogRoutes = (ctx: Ctx): FastifyPluginAsync => async (app) => {
     return reply.header('content-type', 'text/calendar; charset=utf-8').send(buildIcs(v.name, v.slug, ranges.map((r) => ({ start: r.start, end: r.end }))));
   });
 
+  app.get<{ Params: { id: string } }>('/media/:id', async (req, reply) => {
+    if (!/^[0-9a-f-]{36}$/.test(req.params.id)) throw notFound('Imagen');
+    const [m] = await db.select({ data: s.media.data, type: s.media.contentType }).from(s.media).where(eq(s.media.id, req.params.id)).limit(1);
+    if (!m?.data || !m.type) throw notFound('Imagen');
+    return reply.header('content-type', m.type).header('cache-control', 'public, max-age=31536000, immutable').header('cross-origin-resource-policy', 'cross-origin').send(m.data);
+  });
+
   app.get('/experiences', async (req) => {
     const q = z.object({ destination: z.string().optional(), kind: z.enum(['experience', 'boat', 'service']).optional(), limit: z.coerce.number().int().min(1).max(48).default(12), offset: z.coerce.number().int().min(0).default(0) }).parse(req.query);
     const dests = await destById();
