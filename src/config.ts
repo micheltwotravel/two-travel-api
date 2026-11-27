@@ -11,6 +11,8 @@ const schema = z.object({
   ADMIN_API_KEY: z.string().min(16).optional(),
   PUBLIC_SITE_URL: z.string().default('https://two.travel'),
   // Precios
+  COP_PER_USD: z.coerce.number().min(500).max(20000).default(3700), // tasa para convertir los precios del catálogo (COP) a USD; definirla con finanzas
+  CATALOG_IMPORT: z.enum(['true', 'false']).default('false'), // importa data/catalog.json al arrancar (staging)
   SERVICE_FEE_PERCENT: z.coerce.number().min(0).max(50).default(10),
   DEMO_SEED: z.enum(['true', 'false']).default('false'), // carga datos de ejemplo al arrancar (staging/demo)
   // Reservas

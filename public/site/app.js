@@ -169,7 +169,7 @@ async function trip() {
     const conf = b.status === 'confirmed';
     shell(`<section class="blk"><div class="eyebrow">${conf ? 'Booking confirmed' : b.status === 'requested' ? 'Request received' : esc(b.status)}</div><h1 style="font-weight:600;font-size:50px;margin:12px 0">${conf ? 'You’re all set.' : 'Thank you.'}</h1>
     <p class="muted">Reference <b id="bcode">${esc(b.code)}</b>${b.villa ? ` · ${esc(b.villa.name)} · ${fmtDate(b.checkIn)} – ${fmtDate(b.checkOut)} · ${b.guests} guests` : ''}</p>
-    <div class="step" style="max-width:560px"><div class="lines"><div><span>Subtotal</span><span>${usd(b.totals.subtotalCents)}</span></div>${b.totals.addOnsCents ? `<div><span>Experiences</span><span>${usd(b.totals.addOnsCents)}</span></div>` : ''}${b.totals.insuranceCents ? `<div><span>Travel protection</span><span>${usd(b.totals.insuranceCents)}</span></div>` : ''}<div><span>Service fee</span><span>${usd(b.totals.serviceFeeCents)}</span></div></div><div class="tot"><span>${conf ? 'Total paid' : 'Estimated total'}</span><b>${usd(b.totals.totalCents)}</b></div>
+    <div class="step" style="max-width:560px"><div class="lines"><div><span>Subtotal</span><span>${usd(b.totals.subtotalCents)}</span></div>${b.totals.addOnsCents ? `<div><span>Experiences</span><span>${usd(b.totals.addOnsCents)}</span></div>` : ''}${b.totals.insuranceCents ? `<div><span>Travel protection</span><span>${usd(b.totals.insuranceCents)}</span></div>` : ''}<div><span>Service fee</span><span>${usd(b.totals.serviceFeeCents)}</span></div></div><div class="tot"><span>${conf ? 'Total paid' : 'Estimated total'}</span><b>${!conf && b.totals.totalCents === 0 ? 'To be quoted' : usd(b.totals.totalCents)}</b></div>
     <div class="muted">Payment: ${esc(b.paymentStatus)}${b.villa ? ` · Check-in ${esc(b.villa.checkInTime)} · Check-out ${esc(b.villa.checkOutTime)}` : ''}</div>${conf && b.villa?.exactAddress ? `<div>Address: ${esc(b.villa.exactAddress)}</div>` : ''}
     ${b.items?.length ? `<div><b>Extras</b>${b.items.map((i) => `<div class="muted">${esc(i.name)}${i.date ? ' · ' + fmtDate(i.date) : ''} · ${i.status === 'requested' && b.villa ? 'requested, a concierge will confirm and bill separately' : usd(i.totalCents)}</div>`).join('')}</div>` : ''}
     ${b.villa && ['confirmed', 'requested'].includes(b.status) ? `<form id="ax" class="step" style="margin:0"><b>Add to your trip</b><div class="fld"><label class="small">Boat or experience</label><select name="slug" id="axs"></select></div><div class="row2"><div class="fld"><label class="small">Date</label><input type="date" name="date" min="${b.checkIn}" max="${b.checkOut}" required></div><div class="fld"><label class="small">Guests</label><input type="number" name="guests" min="1" value="${b.guests}" required></div></div><button class="btn out">REQUEST EXTRA</button><p id="axm" class="muted" style="margin:0">Nothing is charged now. A concierge confirms availability first.</p></form>` : ''}
@@ -188,8 +188,9 @@ async function trip() {
 
 const KIND = { experience: { path: 'experiences', title: 'Experiences', lead: 'Hand-picked ways to spend your days in Cartagena.' }, boat: { path: 'boats', title: 'Boats', lead: 'Private boats and sails on the Caribbean.' }, service: { path: 'services', title: 'Services', lead: 'Chefs, transfers and everything in between.' } };
 const unitLabel = { per_person: 'person', per_group: 'group', per_hour: 'hour', per_day: 'day' };
-const priceOf = (e) => `From ${usd(e.fromPriceUsd * 100)} / ${unitLabel[e.pricingUnit] ?? 'person'}`;
-const prodCard = (e) => `<a class="card" href="/${KIND[e.kind].path}/${esc(e.slug)}" data-link><div class="ph">${esc(e.category)}</div><div class="eyebrow">${esc(e.eyebrow)}</div><h3>${esc(e.name)}</h3><div class="muted">${esc(e.durationLabel)}</div><div>${priceOf(e)}</div></a>`;
+const priceOf = (e) => (e.priceOnRequest ? 'Price on request' : `From ${usd(e.fromPriceUsd * 100)} / ${unitLabel[e.pricingUnit] ?? 'person'}`);
+const copOf = (e) => (e.priceCop ? ` · COP ${e.priceCop.toLocaleString('en-US')}` : '');
+const prodCard = (e) => `<a class="card" href="/${KIND[e.kind].path}/${esc(e.slug)}" data-link><div class="ph">${esc(e.category)}</div><div class="eyebrow">${esc(e.eyebrow)}</div><h3>${esc(e.name)}</h3><div class="muted">${esc(e.durationLabel)}</div><div>${priceOf(e)}<span class="muted">${copOf(e)}</span></div></a>`;
 const villaCardHtml = (v) => `<a class="card" href="/villas/${esc(v.slug)}" data-link><div class="ph">${v.instantBook ? 'Instant book' : ''}</div><div class="eyebrow">${esc(v.eyebrow)}</div><h3>${esc(v.name)}</h3><div class="muted">${v.bedrooms} bedrooms · ${v.bathrooms} baths · Sleeps ${v.sleeps}</div><div>From ${usd(v.fromNightlyUsd * 100)} / night</div></a>`;
 
 async function home() {
@@ -207,11 +208,22 @@ async function home() {
 
 async function products(kind) {
   const k = KIND[kind];
-  shell(`<header class="hero"><div class="in"><div class="crumbs"><a href="/" data-link>Home</a> / ${k.title} / Cartagena</div><h1>${k.title} in Cartagena</h1><p>${k.lead}</p></div></header><section class="blk"><div class="grid" id="pg"><p class="muted">Loading…</p></div></section>`, true);
-  try {
-    const r = await api(`/experiences?kind=${kind}&limit=24`);
-    $('#pg').innerHTML = r.items.length ? r.items.map(prodCard).join('') : `<p class="muted">No ${k.title.toLowerCase()} published yet. <a href="/villas" data-link>See villas</a></p>`;
-  } catch { $('#pg').innerHTML = '<p class="err">Could not load the catalog.</p>'; }
+  shell(`<header class="hero"><div class="in"><div class="crumbs"><a href="/" data-link>Home</a> / ${k.title} / Cartagena</div><h1>${k.title} in Cartagena</h1><p>${k.lead}</p></div></header><section class="blk"><div id="pf2" style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:32px"></div><div class="grid" id="pg"><p class="muted">Loading…</p></div><p style="text-align:center;margin-top:32px"><button class="btn out hide" id="more">LOAD MORE</button></p><p class="muted" id="cnt"></p></section>`, true);
+  let all = [], total = 0, cat = null;
+  const draw = () => {
+    const shown = cat ? all.filter((e) => e.category === cat) : all;
+    $('#pg').innerHTML = shown.length ? shown.map(prodCard).join('') : `<p class="muted">No ${k.title.toLowerCase()} published yet. <a href="/villas" data-link>See villas</a></p>`;
+    const cats = [...new Set(all.map((e) => e.category))];
+    $('#pf2').innerHTML = cats.length > 1 ? [null, ...cats].map((c) => `<button class="pill ${c === cat ? 'on' : ''}" data-c="${esc(c ?? '')}">${esc(c ?? 'All')}</button>`).join('') : '';
+    $('#pf2').querySelectorAll('button').forEach((b) => (b.onclick = () => { cat = b.dataset.c || null; draw(); }));
+    $('#more').classList.toggle('hide', all.length >= total);
+    $('#cnt').textContent = total ? `Showing ${all.length} of ${total}` : '';
+  };
+  const load = async () => {
+    try { const r = await api(`/experiences?kind=${kind}&limit=48&offset=${all.length}`); total = r.total; all = all.concat(r.items); draw(); } catch { $('#pg').innerHTML = '<p class="err">Could not load the catalog.</p>'; }
+  };
+  $('#more').onclick = load;
+  await load();
 }
 
 async function product(kind, slug) {
@@ -224,14 +236,16 @@ async function product(kind, slug) {
   <p class="muted">${esc(e.durationLabel)} · Up to ${e.maxGroup} guests · ${esc(e.pickup)}</p><p>${esc(e.description)}</p>
   ${e.itinerary?.length ? `<h3>Itinerary</h3>${e.itinerary.map((i) => `<p><b>${esc(i.time)}</b> ${esc(i.text)}</p>`).join('')}` : ''}
   ${e.included?.length ? `<h3>Included</h3>${list(e.included)}` : ''}${e.notIncluded?.length ? `<h3>Not included</h3>${list(e.notIncluded)}` : ''}
-  ${e.policies?.cancellation ? `<h3>Cancellation</h3><p>${esc(e.policies.cancellation)}</p>` : ''}</div>
-  <form class="step" id="pf"><div class="eyebrow">${priceOf(e)}</div><h3 style="margin:0">Request this ${e.kind === 'boat' ? 'boat' : 'experience'}</h3>
+  ${e.policies?.cancellation ? `<h3>Cancellation</h3><p>${esc(e.policies.cancellation)}</p>` : ''}
+  ${(() => { const d = e.details ?? {}; const rows = [['Schedule', d.schedule], ['Dress code', d.dressCode], ['Deposit', d.deposit], ['Vehicle', d.vehicleType], ['Route', d.routeDetail]].filter(([, v]) => v); const links = [d.mapsUrl && `<a href="${esc(d.mapsUrl)}" target="_blank" rel="noopener">Map</a>`, d.menuUrl && `<a href="${esc(d.menuUrl)}" target="_blank" rel="noopener">Menu</a>`].filter(Boolean); return (rows.length ? `<h3>Good to know</h3>${rows.map(([k, v]) => `<p><b>${k}</b> ${esc(v)}</p>`).join('')}` : '') + (links.length ? `<p>${links.join(' · ')}</p>` : ''); })()}</div>
+  <form class="step" id="pf"><div class="eyebrow">${priceOf(e)}${copOf(e)}</div><h3 style="margin:0">Request this ${e.kind === 'boat' ? 'boat' : 'experience'}</h3>
   <div class="fld"><label class="small">Date</label><input type="date" name="date" required></div><div class="fld"><label class="small">Guests</label><input type="number" name="guests" min="1" max="${e.maxGroup}" value="2" required></div>
   ${e.formats?.private && e.formats?.shared ? `<div class="fld"><label class="small">Format</label><select name="format"><option value="private">Private</option><option value="shared">Shared</option></select></div>` : ''}
   <div class="fld"><label class="small">Full name</label><input name="name" required></div><div class="fld"><label class="small">Email</label><input name="email" type="email" required></div><div class="fld"><label class="small">Phone</label><input name="phone" required></div>
-  <div class="muted" id="pq">Choose a date to see the estimate.</div><button class="btn full">BOOK NOW</button><p class="muted" style="margin:0">This is a request. Nothing is charged until a concierge confirms availability.</p><p id="pm"></p></form></div>`);
+  <div class="muted" id="pq">Choose a date to see the estimate.</div><button class="btn full">BOOK NOW</button><p class="muted" style="margin:0">${e.priceOnRequest ? 'This is a request for a quote.' : 'This is a request.'} Nothing is charged until a concierge confirms availability.</p><p id="pm"></p></form></div>`);
   const f = $('#pf');
   const quote = async () => {
+    if (e.priceOnRequest) { $('#pq').textContent = 'A concierge will send you a quote for your group.'; return; }
     const d = new FormData(f);
     try { const q = await api(`/experiences/${slug}/quote`, { method: 'POST', body: { guests: Number(d.get('guests')), format: d.get('format') || 'private' } }); $('#pq').innerHTML = `Estimate: <b>${usd(q.totalWithFeeCents)}</b> (incl. ${usd(q.serviceFeeCents)} service fee)`; } catch (er) { $('#pq').innerHTML = `<span class="err">${esc(er.message)}</span>`; }
   };

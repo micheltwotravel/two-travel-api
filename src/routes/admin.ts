@@ -7,6 +7,7 @@ import type { Ctx } from '../domain/bookings.js';
 import { AppError, notFound } from '../lib/errors.js';
 import { isIsoDate } from '../lib/dates.js';
 import { syncIcal } from '../domain/ical.js';
+import { catalogItem, importCatalog } from '../domain/catalog.js';
 
 const date = z.string().refine(isIsoDate, 'YYYY-MM-DD');
 const tier = z.object({ daysBeforeArrival: z.number().int().min(0), refundPercent: z.number().int().min(0).max(100) });
@@ -135,6 +136,12 @@ export const adminRoutes = (ctx: Ctx): FastifyPluginAsync => async (app) => {
     const url = `/v1/media/${m!.id}`;
     await db.update(s.media).set({ url }).where(eq(s.media.id, m!.id));
     return reply.code(201).send({ id: m!.id, url, alt: b.alt, bytes: buf.length });
+  });
+
+  // Importa el catálogo de servicios (ver scripts/catalog-from-csv.py). Idempotente por slug.
+  app.post('/catalog/import', { bodyLimit: 8_000_000 }, async (req) => {
+    const b = z.object({ items: z.array(catalogItem).min(1), copPerUsd: z.number().min(500).max(20000).optional() }).parse(req.body);
+    return importCatalog(db, b.items, { copPerUsd: b.copPerUsd ?? cfg.COP_PER_USD });
   });
 
   app.post('/villas/:slug/ical-sync', async (req) => {

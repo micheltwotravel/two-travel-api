@@ -124,7 +124,8 @@ export const experiences = pgTable('experiences', {
   maxGroup: integer('max_group').notNull().default(10),
   pickupLabel: text('pickup_label').notNull().default('From your villa'),
   pricingUnit: pricingUnit('pricing_unit').notNull().default('per_person'),
-  basePriceUsd: integer('base_price_usd').notNull(),
+  basePriceUsd: integer('base_price_usd').notNull(), // 0 = precio a consultar
+  priceCop: integer('price_cop'), // precio de origen en pesos (catálogo); basePriceUsd se calcula con COP_PER_USD
   sharedPriceUsd: integer('shared_price_usd'), // formato "Shared", si existe
   allowsPrivate: boolean('allows_private').notNull().default(true),
   allowsShared: boolean('allows_shared').notNull().default(false),
@@ -140,6 +141,8 @@ export const experiences = pgTable('experiences', {
   bookingMode: bookingMode('booking_mode').notNull().default('request'),
   status: publishStatus('status').notNull().default('draft'),
   sortOrder: integer('sort_order').notNull().default(0),
+  // Datos del catálogo (sku, ES, horario, dress code, depósito, mapa, tarifa interna, etc.). Solo una parte se expone en la API pública.
+  details: jsonb('details').$type<Record<string, unknown>>().notNull().default({}),
   seo: jsonb('seo').$type<{ title?: string; description?: string }>().notNull().default({}),
   createdAt: createdAt(),
   updatedAt: updatedAt(),

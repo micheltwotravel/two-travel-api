@@ -24,8 +24,12 @@ export const villaDetail = (v: Villa, destination: { slug: string; name: string 
   seo: v.seo,
 });
 
+/** Solo lo que puede verse en el sitio: nada de tarifas internas ni códigos contables. */
+const PUBLIC_DETAIL_KEYS = ['nameEs', 'descriptionEs', 'highlightsEs', 'subcategory', 'schedule', 'dressCode', 'deposit', 'capacityMin', 'priceLevel', 'vehicleType', 'routeDetail', 'mapsUrl', 'menuUrl', 'familyFriendly', 'vegetarian'];
+const publicDetails = (d: Record<string, unknown>) => Object.fromEntries(PUBLIC_DETAIL_KEYS.filter((k) => d[k] !== undefined && d[k] !== null && d[k] !== '').map((k) => [k, d[k]]));
+
 export const experienceCard = (e: Exp, destination: { slug: string; name: string }) => ({
-  slug: e.slug, path: experiencePath(e.slug), kind: e.kind, name: e.name, category: e.category,
+  slug: e.slug, path: experiencePath(e.slug), kind: e.kind, name: e.name, category: e.category, priceOnRequest: e.basePriceUsd === 0, priceCop: e.priceCop,
   eyebrow: `${destination.name} · ${e.neighborhood ?? e.category}`, durationLabel: e.durationLabel,
   fromPriceUsd: e.basePriceUsd, pricingUnit: e.pricingUnit, photo: e.photos[0] ?? null,
 });
@@ -36,5 +40,5 @@ export const experienceDetail = (e: Exp, destination: { slug: string; name: stri
   formats: { private: e.allowsPrivate, shared: e.allowsShared, sharedPriceUsd: e.sharedPriceUsd },
   itinerary: e.itinerary, included: e.included, notIncluded: e.notIncluded, meetingPoint: e.meetingPoint,
   policies: { cancellation: e.cancellationText, weather: e.weatherText, accessibility: e.accessibilityText },
-  seo: e.seo,
+  seo: e.seo, details: publicDetails(e.details),
 });

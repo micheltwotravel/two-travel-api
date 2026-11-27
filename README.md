@@ -57,3 +57,10 @@ Solo existe con `NODE_ENV != production` y pagos simulados; en producción devue
 4. **Experiencias** no tienen inventario/capacidad: "BOOK NOW" y los extras agregados después crean una solicitud sin cobro; un concierge confirma.
 5. Falta: integración directa con un PMS (hoy solo iCal), plantillas aprobadas de WhatsApp para mensajes fuera de la ventana de 24 h, y Luna (solo recibe leads por `POST /v1/leads`). El envío directo de email/WhatsApp no se probó contra Resend ni Meta reales (solo con respuestas simuladas).
 6. Esquema de URLs públicas en `src/lib/paths.ts` (`/villas/:slug`, `/experiences/:slug`): ajustar al del front.
+
+## Catálogo real (precios COP)
+
+- Fuente: hoja "Concierge Services – COL/MEX". `python3 scripts/catalog-from-csv.py <csv> data/catalog.json` la convierte a JSON (88 productos: restaurantes, bares, beach clubs, tours, transporte, servicios).
+- Con `CATALOG_IMPORT=true` el servidor importa `data/catalog.json` al arrancar (idempotente por slug) y oculta los 3 productos de ejemplo. También: `POST /v1/admin/catalog/import`.
+- Precio: se guarda en COP (`price_cop`, columna tier_1) y el USD se calcula con `COP_PER_USD` (supuesto 3700, por confirmar con finanzas). Sin precio = "Price on request" (cotización manual).
+- La API pública expone horario, dress code, depósito, mapa y menú; **no** expone tier_2, códigos QuickBooks ni notas internas.
