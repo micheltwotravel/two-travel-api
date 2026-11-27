@@ -116,7 +116,7 @@ export async function createBooking(ctx: Ctx, input: BookingInput) {
       });
     }
     await t.insert(s.leads).values({ source: 'other', name: input.lead.name, email: input.lead.email, phone: input.lead.phone, guests: input.guests, checkIn: input.checkIn, checkOut: input.checkOut, payload: { bookingCode: b.code, villa: villa.slug, kind: instant ? 'booking' : 'booking_request' } });
-    if (!instant) await t.insert(s.outbox).values({ channel: 'email', topic: 'booking.requested', payload: { code: b.code, villa: villa.name, leadEmail: b.leadEmail, checkIn: b.checkIn, checkOut: b.checkOut } });
+    if (!instant) await t.insert(s.outbox).values({ channel: 'email', topic: 'booking.requested', payload: { code: b.code, villa: villa.name, leadName: b.leadName, leadEmail: b.leadEmail, checkIn: b.checkIn, checkOut: b.checkOut } });
     return { booking: b, token, instant, villaName: villa.name };
   });
 
@@ -164,8 +164,8 @@ export async function handlePaymentEvent(ctx: Ctx, ev: { id: string; type: strin
     await t.update(s.villaBlocks).set({ reason: 'booking', holdExpiresAt: null }).where(and(eq(s.villaBlocks.bookingId, b.id), eq(s.villaBlocks.reason, 'hold')));
     await t.insert(s.payments).values({ bookingId: b.id, provider: ctx.payments.name, providerRef: ev.intentId!, amountCents: ev.amountCents ?? b.totalCents, currency: b.currency, status: 'succeeded', kind: 'charge' }).onConflictDoNothing();
     await t.insert(s.outbox).values([
-      { channel: 'email', topic: 'booking.confirmed', payload: { code: b.code, leadEmail: b.leadEmail, checkIn: b.checkIn, checkOut: b.checkOut } },
-      { channel: 'whatsapp', topic: 'booking.confirmed', payload: { code: b.code, leadName: b.leadName, phone: b.leadPhone } },
+      { channel: 'email', topic: 'booking.confirmed', payload: { code: b.code, token: b.accessToken, leadName: b.leadName, leadEmail: b.leadEmail, checkIn: b.checkIn, checkOut: b.checkOut, totalCents: b.totalCents } },
+      { channel: 'whatsapp', topic: 'booking.confirmed', payload: { code: b.code, token: b.accessToken, leadName: b.leadName, phone: b.leadPhone, checkIn: b.checkIn, checkOut: b.checkOut } },
     ]);
     return { handled: true, confirmed: true, code: b.code };
   });
@@ -220,7 +220,7 @@ export async function cancelBooking(ctx: Ctx, code: string, token: string, now =
     await t.delete(s.villaBlocks).where(eq(s.villaBlocks.bookingId, b.id));
     await t.update(s.bookings).set({ status: refundCents > 0 ? 'refunded' : 'cancelled', paymentStatus: paid ? (refundCents >= b.totalCents ? 'refunded' : refundCents > 0 ? 'partially_refunded' : 'paid') : b.paymentStatus, cancelledAt: now, updatedAt: now }).where(eq(s.bookings.id, b.id));
     if (refundId) await t.insert(s.payments).values({ bookingId: b.id, provider: ctx.payments.name, providerRef: refundId, amountCents: refundCents, currency: b.currency, status: 'succeeded', kind: 'refund' });
-    await t.insert(s.outbox).values({ channel: 'email', topic: 'booking.cancelled', payload: { code: b.code, leadEmail: b.leadEmail, refundCents } });
+    await t.insert(s.outbox).values({ channel: 'email', topic: 'booking.cancelled', payload: { code: b.code, leadName: b.leadName, leadEmail: b.leadEmail, refundCents } });
   });
   return { code: b.code, status: refundCents > 0 ? 'refunded' : 'cancelled', refundPercent: paid ? pct : 0, refundCents, currency: b.currency, previousStatus: view.status };
 }

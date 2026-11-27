@@ -5,7 +5,8 @@ import * as s from '../db/schema.js';
 import type { Ctx } from '../domain/bookings.js';
 import { buildQuote } from '../domain/bookings.js';
 import { blockedRanges, unavailableVillaIds } from '../domain/availability.js';
-import { isIsoDate } from '../lib/dates.js';
+import { addDays, isIsoDate, today } from '../lib/dates.js';
+import { buildIcs } from '../domain/ical.js';
 import { AppError, badRequest, notFound } from '../lib/errors.js';
 import { experienceCard, experienceDetail, villaCard, villaDetail } from './serializers.js';
 
@@ -97,6 +98,14 @@ export const catalogRoutes = (ctx: Ctx): FastifyPluginAsync => async (app) => {
     if (!v) throw notFound('Villa');
     const ranges = await blockedRanges(db, v.id, q.from, q.to);
     return { blocked: ranges.map((r) => ({ start: r.start, end: r.end })) };
+  });
+
+  app.get<{ Params: { slug: string } }>('/villas/:slug/calendar.ics', async (req, reply) => {
+    const [v] = await db.select({ id: s.villas.id, name: s.villas.name, slug: s.villas.slug }).from(s.villas).where(and(eq(s.villas.slug, req.params.slug), eq(s.villas.status, 'published'))).limit(1);
+    if (!v) throw notFound('Villa');
+    const from = today(), to = addDays(from, 730);
+    const ranges = (await blockedRanges(db, v.id, from, to)).filter((r) => r.reason !== 'ical');
+    return reply.header('content-type', 'text/calendar; charset=utf-8').send(buildIcs(v.name, v.slug, ranges.map((r) => ({ start: r.start, end: r.end }))));
   });
 
   app.get('/experiences', async (req) => {

@@ -23,3 +23,8 @@ it('POST con content-type json y cuerpo vacío no falla', async () => {
   const r = await t.app.inject({ method: 'POST', url: '/v1/bookings/TT-XXXXXX/cancel?token=tokentokentoken', headers: { 'content-type': 'application/json' } });
   expect(r.statusCode).toBe(404);
 });
+it('el sitio de staging sirve las pantallas de experiencias, barcos y servicios', async () => {
+  for (const url of ['/', '/boats', '/experiences', '/services', '/boats/sunset-sail-bay', '/experiences/walled-city-food-walk']) {
+    expect((await t.app.inject({ method: 'GET', url })).statusCode, url).toBe(200);
+  }
+});

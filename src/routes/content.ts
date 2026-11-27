@@ -29,7 +29,7 @@ export const contentRoutes = (ctx: Ctx): FastifyPluginAsync => async (app) => {
       source: b.source, name: b.name, email: b.email?.toLowerCase(), phone: b.phone, destinationSlug: b.destination, checkIn: b.checkIn, checkOut: b.checkOut,
       guests: b.guests, message: b.message, utm: b.utm ?? {}, payload: b.payload ?? {},
     }).returning({ id: s.leads.id });
-    await db.insert(s.outbox).values({ channel: 'webhook', topic: 'lead.created', payload: { leadId: lead!.id, source: b.source, email: b.email, phone: b.phone, destination: b.destination } });
+    await db.insert(s.outbox).values({ channel: 'webhook', topic: 'lead.created', payload: { leadId: lead!.id, source: b.source, leadName: b.name, email: b.email, phone: b.phone, destination: b.destination } });
     return reply.code(201).send({ ok: true, id: lead!.id });
   });
 

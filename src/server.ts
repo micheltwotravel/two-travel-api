@@ -1,6 +1,7 @@
 import { buildApp } from './app.js';
 import { expireStaleBookings } from './domain/bookings.js';
 import { processOutbox } from './domain/outbox.js';
+import { syncAllIcal } from './domain/ical.js';
 import { syncLeadsToHubspot } from './domain/hubspot.js';
 
 const { app, ctx, handle } = await buildApp();
@@ -10,6 +11,7 @@ if (ctx.cfg.DEMO_SEED === 'true' && ctx.cfg.NODE_ENV !== 'production') { const {
 const timers = [
   setInterval(() => expireStaleBookings(ctx.db).catch((e) => app.log.error(e)), 60_000),
   setInterval(() => syncLeadsToHubspot(ctx.db, ctx.cfg).catch((e) => app.log.error(e)), 30_000),
+  setInterval(() => syncAllIcal(ctx.db).catch((e) => app.log.error(e)), 15 * 60_000),
   setInterval(() => processOutbox(ctx.db, ctx.cfg).catch((e) => app.log.error(e)), 15_000),
 ];
 const shutdown = async () => { timers.forEach(clearInterval); await app.close(); process.exit(0); };

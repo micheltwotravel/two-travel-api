@@ -72,6 +72,9 @@ export const villas = pgTable('villas', {
   bedroomsDetail: jsonb('bedrooms_detail').$type<{ name: string; beds: string; mediaId?: string }[]>().notNull().default([]),
   photos: jsonb('photos').$type<{ url: string; alt: string }[]>().notNull().default([]),
   externalRef: text('external_ref'), // id en PMS/Guesty/etc. a futuro
+  icalImportUrls: jsonb('ical_import_urls').$type<string[]>().notNull().default([]), // calendarios externos (Airbnb/VRBO/PMS)
+  icalSyncedAt: timestamp('ical_synced_at', { withTimezone: true }),
+  icalError: text('ical_error'),
   status: publishStatus('status').notNull().default('draft'),
   sortOrder: integer('sort_order').notNull().default(0),
   seo: jsonb('seo').$type<{ title?: string; description?: string }>().notNull().default({}),

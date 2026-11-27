@@ -15,8 +15,8 @@ window.addEventListener('popstate', route);
 const qs = () => Object.fromEntries(new URLSearchParams(location.search));
 const app = $('#app');
 
-const NAV = ['Destinations', 'Villas', 'Boats', 'Experiences', 'Services', 'Occasions', 'Journal'];
-const nav = () => `<nav class="nav"><a class="logo" href="/villas" data-link>TWO TRAVEL</a><ul>${NAV.map((n) => `<li><a href="${n === 'Villas' ? '/villas' : '#'}" ${n === 'Villas' ? 'data-link' : 'data-soon'}>${n}</a></li>`).join('')}</ul><button class="btn" data-plan>PLAN YOUR TRIP</button></nav>`;
+const NAV = [['Destinations', '/'], ['Villas', '/villas'], ['Boats', '/boats'], ['Experiences', '/experiences'], ['Services', '/services'], ['Occasions', null], ['Journal', null]];
+const nav = () => `<nav class="nav"><a class="logo" href="/" data-link>TWO TRAVEL</a><ul>${NAV.map(([n, h]) => `<li><a href="${h ?? '#'}" ${h ? 'data-link' : 'data-soon'}>${n}</a></li>`).join('')}</ul><button class="btn" data-plan>PLAN YOUR TRIP</button></nav>`;
 const footer = () => `<footer><div class="cols"><div style="max-width:282px"><div class="logo" style="color:var(--gold);font:600 22px 'Playfair Display',serif;margin-bottom:24px">TWO TRAVEL</div><p>Luxury travel concierge for groups in Colombia and Mexico, since 2016.</p></div>
 <div><h4>Destinations</h4><p>Cartagena</p><p>Medellin</p><p>Mexico City</p><p>Tulum</p><p>Cabo San Lucas</p></div><div><h4>Experiences</h4><p>Villas</p><p>Boats</p><p>Weddings</p><p>Events</p></div>
 <div><h4>Company</h4><p>About</p><p>Journal</p><p>Reviews</p><p>FAQ</p></div><div><h4>Contact</h4><p>reservations@two.travel</p><p>Instagram @twotravelconcierge</p></div></div><div class="copy">© 2026 Two Travel Concierge. All rights reserved.</div></footer><div id="modal"></div>`;
@@ -169,16 +169,78 @@ async function trip() {
     const conf = b.status === 'confirmed';
     shell(`<section class="blk"><div class="eyebrow">${conf ? 'Booking confirmed' : b.status === 'requested' ? 'Request received' : esc(b.status)}</div><h1 style="font-weight:600;font-size:50px;margin:12px 0">${conf ? 'You’re all set.' : 'Thank you.'}</h1>
     <p class="muted">Reference <b id="bcode">${esc(b.code)}</b>${b.villa ? ` · ${esc(b.villa.name)} · ${fmtDate(b.checkIn)} – ${fmtDate(b.checkOut)} · ${b.guests} guests` : ''}</p>
-    <div class="step" style="max-width:560px"><div class="lines"><div><span>Subtotal</span><span>${usd(b.totals.subtotalCents)}</span></div>${b.totals.addOnsCents ? `<div><span>Experiences</span><span>${usd(b.totals.addOnsCents)}</span></div>` : ''}${b.totals.insuranceCents ? `<div><span>Travel protection</span><span>${usd(b.totals.insuranceCents)}</span></div>` : ''}<div><span>Service fee</span><span>${usd(b.totals.serviceFeeCents)}</span></div></div><div class="tot"><span>Total paid</span><b>${usd(b.totals.totalCents)}</b></div>
+    <div class="step" style="max-width:560px"><div class="lines"><div><span>Subtotal</span><span>${usd(b.totals.subtotalCents)}</span></div>${b.totals.addOnsCents ? `<div><span>Experiences</span><span>${usd(b.totals.addOnsCents)}</span></div>` : ''}${b.totals.insuranceCents ? `<div><span>Travel protection</span><span>${usd(b.totals.insuranceCents)}</span></div>` : ''}<div><span>Service fee</span><span>${usd(b.totals.serviceFeeCents)}</span></div></div><div class="tot"><span>${conf ? 'Total paid' : 'Estimated total'}</span><b>${usd(b.totals.totalCents)}</b></div>
     <div class="muted">Payment: ${esc(b.paymentStatus)}${b.villa ? ` · Check-in ${esc(b.villa.checkInTime)} · Check-out ${esc(b.villa.checkOutTime)}` : ''}</div>${conf && b.villa?.exactAddress ? `<div>Address: ${esc(b.villa.exactAddress)}</div>` : ''}
     ${['confirmed', 'requested', 'pending_payment'].includes(b.status) ? '<button class="btn out" id="cx">Cancel booking</button>' : ''}<p id="cm"></p></div><a class="btn" href="/villas" data-link>Back to villas</a></section>`);
     const cx = $('#cx'); if (cx) cx.onclick = async () => { if (!confirm('Cancel this booking?')) return; try { const r = await api(`/bookings/${q.code}/cancel?token=${q.token}`, { method: 'POST' }); $('#cm').className = 'ok'; $('#cm').textContent = `Cancelled. Refund: ${r.refundPercent}% (${usd(r.refundCents)}).`; cx.remove(); } catch (e) { $('#cm').className = 'err'; $('#cm').textContent = e.message; } };
   } catch { shell('<section class="blk"><h2>Booking not found</h2></section>'); }
 }
 
+const KIND = { experience: { path: 'experiences', title: 'Experiences', lead: 'Hand-picked ways to spend your days in Cartagena.' }, boat: { path: 'boats', title: 'Boats', lead: 'Private boats and sails on the Caribbean.' }, service: { path: 'services', title: 'Services', lead: 'Chefs, transfers and everything in between.' } };
+const unitLabel = { per_person: 'person', per_group: 'group', per_hour: 'hour', per_day: 'day' };
+const priceOf = (e) => `From ${usd(e.fromPriceUsd * 100)} / ${unitLabel[e.pricingUnit] ?? 'person'}`;
+const prodCard = (e) => `<a class="card" href="/${KIND[e.kind].path}/${esc(e.slug)}" data-link><div class="ph">${esc(e.category)}</div><div class="eyebrow">${esc(e.eyebrow)}</div><h3>${esc(e.name)}</h3><div class="muted">${esc(e.durationLabel)}</div><div>${priceOf(e)}</div></a>`;
+const villaCardHtml = (v) => `<a class="card" href="/villas/${esc(v.slug)}" data-link><div class="ph">${v.instantBook ? 'Instant book' : ''}</div><div class="eyebrow">${esc(v.eyebrow)}</div><h3>${esc(v.name)}</h3><div class="muted">${v.bedrooms} bedrooms · ${v.bathrooms} baths · Sleeps ${v.sleeps}</div><div>From ${usd(v.fromNightlyUsd * 100)} / night</div></a>`;
+
+async function home() {
+  shell(`<header class="hero"><div class="in" style="padding-top:96px;padding-bottom:32px"><div class="eyebrow" style="color:var(--gold)">Luxury travel concierge · since 2016</div><h1>Private villas, boats and experiences in Colombia and Mexico</h1><p>One concierge team for your whole group, from the first message to the last transfer.</p>
+  <div style="display:flex;gap:16px;margin-top:16px;flex-wrap:wrap"><a class="btn" href="/villas" data-link>EXPLORE VILLAS</a><button class="btn sec" data-plan>PLAN YOUR TRIP</button></div></div></header>
+  <section class="blk"><div class="eyebrow">Stay</div><h2>Villas in Cartagena</h2><div class="grid" id="hv" style="margin-top:32px"></div></section>
+  <section class="blk soft"><div class="eyebrow">Do</div><h2>Boats and experiences</h2><div class="grid" id="he" style="margin-top:32px"></div></section>
+  <section class="blk darkbg"><div class="feature"><div style="display:flex;flex-direction:column;gap:16px"><h2>Tell us about your trip</h2><p style="color:var(--stone);margin:0">Dates, group size and what you want to celebrate. A concierge will build the plan.</p></div><div style="display:flex;gap:16px;justify-content:center"><button class="btn" data-plan>PLAN YOUR TRIP</button><button class="btn sec" data-luna>CHAT WITH LUNA</button></div></div></section>`, true);
+  try {
+    const [v, e] = await Promise.all([api('/villas?limit=3'), api('/experiences?limit=3')]);
+    $('#hv').innerHTML = v.items.map(villaCardHtml).join('') || '<p class="muted">Villas coming soon.</p>';
+    $('#he').innerHTML = e.items.map(prodCard).join('') || '<p class="muted">Experiences coming soon.</p>';
+  } catch { $('#hv').innerHTML = '<p class="err">Could not load the catalog.</p>'; }
+}
+
+async function products(kind) {
+  const k = KIND[kind];
+  shell(`<header class="hero"><div class="in"><div class="crumbs"><a href="/" data-link>Home</a> / ${k.title} / Cartagena</div><h1>${k.title} in Cartagena</h1><p>${k.lead}</p></div></header><section class="blk"><div class="grid" id="pg"><p class="muted">Loading…</p></div></section>`, true);
+  try {
+    const r = await api(`/experiences?kind=${kind}&limit=24`);
+    $('#pg').innerHTML = r.items.length ? r.items.map(prodCard).join('') : `<p class="muted">No ${k.title.toLowerCase()} published yet. <a href="/villas" data-link>See villas</a></p>`;
+  } catch { $('#pg').innerHTML = '<p class="err">Could not load the catalog.</p>'; }
+}
+
+async function product(kind, slug) {
+  let e;
+  try { e = await api(`/experiences/${slug}`); } catch { return shell('<section class="blk"><h2>Not found</h2><p><a href="/" data-link>Back home</a></p></section>'); }
+  const k = KIND[e.kind] ?? KIND[kind];
+  const list = (a) => (a?.length ? `<ul>${a.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : '');
+  shell(`<div class="wrap" style="padding-top:32px"><div><div class="crumbs muted"><a href="/" data-link>Home</a> / <a href="/${k.path}" data-link>${k.title}</a> / ${esc(e.name)}</div>
+  <div class="ph" style="height:340px;margin:16px 0">${esc(e.category)}</div><div class="eyebrow">${esc(e.eyebrow)}</div><h1 style="font-weight:600;font-size:46px;margin:8px 0">${esc(e.name)}</h1>
+  <p class="muted">${esc(e.durationLabel)} · Up to ${e.maxGroup} guests · ${esc(e.pickup)}</p><p>${esc(e.description)}</p>
+  ${e.itinerary?.length ? `<h3>Itinerary</h3>${e.itinerary.map((i) => `<p><b>${esc(i.time)}</b> ${esc(i.text)}</p>`).join('')}` : ''}
+  ${e.included?.length ? `<h3>Included</h3>${list(e.included)}` : ''}${e.notIncluded?.length ? `<h3>Not included</h3>${list(e.notIncluded)}` : ''}
+  ${e.policies?.cancellation ? `<h3>Cancellation</h3><p>${esc(e.policies.cancellation)}</p>` : ''}</div>
+  <form class="step" id="pf"><div class="eyebrow">${priceOf(e)}</div><h3 style="margin:0">Request this ${e.kind === 'boat' ? 'boat' : 'experience'}</h3>
+  <div class="fld"><label class="small">Date</label><input type="date" name="date" required></div><div class="fld"><label class="small">Guests</label><input type="number" name="guests" min="1" max="${e.maxGroup}" value="2" required></div>
+  ${e.formats?.private && e.formats?.shared ? `<div class="fld"><label class="small">Format</label><select name="format"><option value="private">Private</option><option value="shared">Shared</option></select></div>` : ''}
+  <div class="fld"><label class="small">Full name</label><input name="name" required></div><div class="fld"><label class="small">Email</label><input name="email" type="email" required></div><div class="fld"><label class="small">Phone</label><input name="phone" required></div>
+  <div class="muted" id="pq">Choose a date to see the estimate.</div><button class="btn full">BOOK NOW</button><p class="muted" style="margin:0">This is a request. Nothing is charged until a concierge confirms availability.</p><p id="pm"></p></form></div>`);
+  const f = $('#pf');
+  const quote = async () => {
+    const d = new FormData(f);
+    try { const q = await api(`/experiences/${slug}/quote`, { method: 'POST', body: { guests: Number(d.get('guests')), format: d.get('format') || 'private' } }); $('#pq').innerHTML = `Estimate: <b>${usd(q.totalWithFeeCents)}</b> (incl. ${usd(q.serviceFeeCents)} service fee)`; } catch (er) { $('#pq').innerHTML = `<span class="err">${esc(er.message)}</span>`; }
+  };
+  f.addEventListener('change', quote); quote();
+  f.onsubmit = async (ev) => {
+    ev.preventDefault(); const d = new FormData(f); const btn = f.querySelector('button.btn'); btn.disabled = true;
+    try {
+      const r = await api('/experience-bookings', { method: 'POST', body: { experienceSlug: slug, date: d.get('date'), guests: Number(d.get('guests')), format: d.get('format') || 'private', lead: { name: d.get('name'), email: d.get('email'), phone: d.get('phone') } } });
+      go(`/trip?code=${encodeURIComponent(r.code)}&token=${encodeURIComponent(r.accessToken)}`);
+    } catch (er) { $('#pm').className = 'err'; $('#pm').textContent = er.message; btn.disabled = false; }
+  };
+}
+
 function route() {
   const p = location.pathname;
-  if (p === '/' || p === '/villas') return listing();
+  if (p === '/') return home();
+  if (p === '/villas') return listing();
+  const pl = p.match(/^\/(experiences|boats|services)$/); if (pl) return products({ experiences: 'experience', boats: 'boat', services: 'service' }[pl[1]]);
+  const pd = p.match(/^\/(experiences|boats|services)\/([a-z0-9-]+)$/); if (pd) return product(null, pd[2]);
   const m = p.match(/^\/villas\/([a-z0-9-]+)$/); if (m) return villa(m[1]);
   if (p === '/checkout') return checkout();
   if (p === '/trip') return trip();

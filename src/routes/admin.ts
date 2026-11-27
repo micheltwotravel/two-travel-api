@@ -6,6 +6,7 @@ import * as s from '../db/schema.js';
 import type { Ctx } from '../domain/bookings.js';
 import { AppError, notFound } from '../lib/errors.js';
 import { isIsoDate } from '../lib/dates.js';
+import { syncIcal } from '../domain/ical.js';
 
 const date = z.string().refine(isIsoDate, 'YYYY-MM-DD');
 const tier = z.object({ daysBeforeArrival: z.number().int().min(0), refundPercent: z.number().int().min(0).max(100) });
@@ -25,7 +26,7 @@ const villaSchema = z.object({
   cancellationPolicy: z.array(tier).min(1), houseRules: z.array(z.string()).default([]), safetyNotes: z.array(z.string()).default([]),
   amenityGroups: z.array(z.object({ title: z.string(), items: z.array(z.object({ label: z.string(), addOn: z.boolean().optional() })) })).default([]),
   bedroomsDetail: z.array(z.object({ name: z.string(), beds: z.string(), mediaId: z.string().optional() })).default([]),
-  photos: photos.default([]), externalRef: z.string().optional(), status: status.default('draft'), sortOrder: z.number().int().default(0), seo: seo.default({}),
+  photos: photos.default([]), externalRef: z.string().optional(), icalImportUrls: z.array(z.url()).default([]), status: status.default('draft'), sortOrder: z.number().int().default(0), seo: seo.default({}),
 });
 
 const expSchema = z.object({
@@ -117,6 +118,15 @@ export const adminRoutes = (ctx: Ctx): FastifyPluginAsync => async (app) => {
     if (!v) throw notFound('Villa');
     const [row] = await db.insert(s.villaBlocks).values({ villaId: v.id, ...b }).returning();
     return reply.code(201).send(row);
+  });
+  app.post('/villas/:slug/ical-sync', async (req) => {
+    const { slug } = req.params as { slug: string };
+    const [v] = await db.select({ id: s.villas.id, urls: s.villas.icalImportUrls }).from(s.villas).where(eq(s.villas.slug, slug)).limit(1);
+    if (!v) throw notFound('Villa');
+    const body = z.object({ urls: z.array(z.url()).optional() }).parse(req.body ?? {});
+    const urls = body.urls ?? v.urls;
+    if (!urls.length) throw new AppError(400, 'no_ical_urls', 'La villa no tiene URLs iCal configuradas');
+    try { return { imported: await syncIcal(db, v.id, urls) }; } catch (e) { throw new AppError(502, 'ical_sync_failed', String(e instanceof Error ? e.message : e)); }
   });
   app.delete('/blocks/:id', async (req, reply) => { await db.delete(s.villaBlocks).where(eq(s.villaBlocks.id, (req.params as { id: string }).id)); return reply.code(204).send(); });
 

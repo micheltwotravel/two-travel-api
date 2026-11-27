@@ -36,7 +36,7 @@ export async function createExperienceRequest(ctx: Ctx, input: {
       leadName: input.lead.name, leadEmail: input.lead.email.toLowerCase(), leadPhone: input.lead.phone, specialRequests: input.specialRequests,
     }).returning();
     await t.insert(s.bookingItems).values({ bookingId: b!.id, experienceId: e.id, format, date: input.date, quantity: q.quantity, unitPriceCents: q.unitPriceCents, totalCents: q.totalCents });
-    await t.insert(s.outbox).values({ channel: 'email', topic: 'booking.requested', payload: { code: b!.code, experience: e.name, leadEmail: b!.leadEmail, date: input.date } });
+    await t.insert(s.outbox).values({ channel: 'email', topic: 'booking.requested', payload: { code: b!.code, experience: e.name, leadName: b!.leadName, leadEmail: b!.leadEmail, date: input.date } });
     return { code: b!.code, accessToken: token, status: b!.status, totalCents, currency: 'USD', requiresPayment: false };
   });
 }
