@@ -16,12 +16,23 @@ const qs = () => Object.fromEntries(new URLSearchParams(location.search));
 const app = $('#app');
 
 const NAV = ['Destinations', 'Villas', 'Boats', 'Experiences', 'Services', 'Occasions', 'Journal'];
-const nav = () => `<nav class="nav"><a class="logo" href="/villas" data-link>TWO TRAVEL</a><ul>${NAV.map((n) => `<li><a href="${n === 'Villas' ? '/villas' : '#'}" ${n === 'Villas' ? 'data-link' : ''}>${n}</a></li>`).join('')}</ul><button class="btn" data-plan>PLAN YOUR TRIP</button></nav>`;
+const nav = () => `<nav class="nav"><a class="logo" href="/villas" data-link>TWO TRAVEL</a><ul>${NAV.map((n) => `<li><a href="${n === 'Villas' ? '/villas' : '#'}" ${n === 'Villas' ? 'data-link' : 'data-soon'}>${n}</a></li>`).join('')}</ul><button class="btn" data-plan>PLAN YOUR TRIP</button></nav>`;
 const footer = () => `<footer><div class="cols"><div style="max-width:282px"><div class="logo" style="color:var(--gold);font:600 22px 'Playfair Display',serif;margin-bottom:24px">TWO TRAVEL</div><p>Luxury travel concierge for groups in Colombia and Mexico, since 2016.</p></div>
 <div><h4>Destinations</h4><p>Cartagena</p><p>Medellin</p><p>Mexico City</p><p>Tulum</p><p>Cabo San Lucas</p></div><div><h4>Experiences</h4><p>Villas</p><p>Boats</p><p>Weddings</p><p>Events</p></div>
 <div><h4>Company</h4><p>About</p><p>Journal</p><p>Reviews</p><p>FAQ</p></div><div><h4>Contact</h4><p>reservations@two.travel</p><p>Instagram @twotravelconcierge</p></div></div><div class="copy">© 2026 Two Travel Concierge. All rights reserved.</div></footer><div id="modal"></div>`;
 const shell = (inner, over = false) => { app.innerHTML = nav(over) + inner + footer(); window.scrollTo(0, 0); bindPlan(); };
 
+function toast(msg) {
+  let t = document.getElementById('toast');
+  if (!t) { t = document.createElement('div'); t.id = 'toast'; document.body.appendChild(t); }
+  t.textContent = msg; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 3500);
+}
+document.addEventListener('click', (e) => {
+  const a = e.target.closest('[data-soon]');
+  if (a) { e.preventDefault(); toast('Esta sección no está en el staging todavía. Prueba Villas.'); }
+  const f = e.target.closest('footer p');
+  if (f) toast('Esta sección no está en el staging todavía.');
+});
 function bindPlan() {
   document.querySelectorAll('[data-plan],[data-luna]').forEach((b) => b.addEventListener('click', () => openLead(b.hasAttribute('data-luna') ? 'luna_chat' : 'plan_your_trip')));
 }
@@ -68,7 +79,7 @@ async function listing() {
     } catch (e) { $('#grid').innerHTML = `<p class="err">${esc(e.message)}</p>`; }
   };
   $('#sort').onchange = (e) => { st.sort = e.target.value; load(); };
-  $('#srch').onsubmit = (e) => { e.preventDefault(); const f = new FormData(e.target); st.checkIn = f.get('checkIn') || ''; st.checkOut = f.get('checkOut') || ''; st.guests = f.get('guests') || ''; load(); };
+  $('#srch').onsubmit = (e) => { e.preventDefault(); const f = new FormData(e.target); st.checkIn = f.get('checkIn') || ''; st.checkOut = f.get('checkOut') || ''; st.guests = f.get('guests') || ''; if (!st.checkIn || !st.checkOut) toast('Elige fecha de check-in y check-out para ver disponibilidad y precio.'); load(); };
   load();
   api('/pages/where-to-stay-in-cartagena').then((p) => { $('#gt').textContent = p.title; $('#gb').textContent = p.blocks[0]?.data?.markdown ?? ''; }).catch(() => {});
 }
