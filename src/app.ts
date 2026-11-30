@@ -41,6 +41,9 @@ export async function buildApp(opts: { cfg?: Config; handle?: DbHandle; payments
     return reply.code(status).send({ error: { code: status === 429 ? 'rate_limited' : 'internal_error', message: status >= 500 ? 'Error interno' : (err as Error).message } });
   });
 
+  // BOOK-21: fuera de producción (staging) ninguna página se indexa en Google
+  if (cfg.NODE_ENV !== 'production') app.addHook('onSend', async (_req, reply) => { reply.header('X-Robots-Tag', 'noindex, nofollow'); });
+  
   app.get('/health', async () => ({ ok: true }));
   await app.register(catalogRoutes(ctx), { prefix: '/v1' });
   await app.register(bookingRoutes(ctx), { prefix: '/v1' });
