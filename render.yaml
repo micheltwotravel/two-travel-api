@@ -4,6 +4,11 @@ services:
   - type: web
     name: two-travel-staging
     runtime: docker
+    rootDir: backend           # monorepo: la API vive en backend/
+    dockerfilePath: ./Dockerfile # relativo a rootDir
+    dockerContext: .
+    buildFilter:
+      paths: ["backend/**"]    # cambios solo en frontend/ o docs/ no redeployan la API
     plan: free
     healthCheckPath: /health
     envVars:

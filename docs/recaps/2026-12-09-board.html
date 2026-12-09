@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Web dev recap · Dec 9</title>
+<meta name="claude:search" content="A sticky-note board recapping one week of web development work: new page designs for a travel booking site (manage booking flow, occasion landing template), speed and accessibility fixes on the live WordPress site, and what is still pending. Notes are grouped in columns on a cork-like wall, colour-coded by stream. Also called a recap board, post-it wall or weekly standup board.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Kalam:wght@400;700&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* VOICE: friendly team standup, readable at a glance
+   IDEA: a cork wall covered in sticky notes, one column per stream
+   PICTURE: the board itself, notes slightly tilted, pinned
+   COLOUR and TYPE: warm cork ground; yellow / mint / pink / blue notes; Kalam handwriting on notes, Inter for labels
+   LAYOUT: modest title, then three columns of notes; stacks to one column on phones */
+:root{color-scheme:light dark;--bg:light-dark(#c9a27a,#2b2119);--grain:light-dark(#b98f66,#231a13);--ink:#2a2116;--head:light-dark(#2a1c10,#f3e6d4);--sub:light-dark(#4a3826,#cbb79d);
+--y:#fff27a;--m:#b9f3cf;--p:#ffc2d6;--b:#bfe0ff;--o:#ffd59e}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);background-image:radial-gradient(var(--grain) 1px,transparent 1.4px),radial-gradient(var(--grain) 1px,transparent 1.4px);background-size:22px 22px,31px 31px;background-position:0 0,11px 15px;color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{padding:clamp(24px,4vw,44px) max(5vw,16px) 8px;max-width:1320px;margin:0 auto}
+h1{font:700 clamp(32px,5vw,50px)/1.05 Kalam,cursive;margin:0;color:var(--head);text-wrap:balance}
+.sub{margin:8px 0 0;color:var(--sub);font-size:16px;max-width:70ch}
+.key{display:flex;flex-wrap:wrap;gap:8px 16px;margin-top:14px;font-size:14px;color:var(--sub)}
+.key span{display:flex;align-items:center;gap:6px}
+.key i{width:14px;height:14px;border-radius:2px;box-shadow:0 1px 2px #0004}
+</style>
+<header>
+  <h1>Web dev recap · week of Dec 7, 2026</h1>
+  <p class="sub">New site designs from today, what shipped on the live two.travel site this week, and what's next.</p>
+  <div class="key">
+    <span><i style="background:var(--y)"></i>New site · designs</span>
+    <span><i style="background:var(--m)"></i>Live site · shipped</span>
+    <span><i style="background:var(--b)"></i>Checks</span>
+    <span><i style="background:var(--p)"></i>Pending / next</span>
+    <span><i style="background:var(--o)"></i>Repo</span>
+  </div>
+</header>
+
+<style>
+.board{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(16px,2.5vw,32px);padding:18px max(5vw,16px) 56px;max-width:1320px;margin:0 auto;align-items:start}
+.col h2{font:600 15px/1.3 Inter,sans-serif;color:var(--head);margin:0 0 14px;padding:6px 12px;background:light-dark(#fff8,#0004);border-radius:6px;display:inline-block}
+.notes{display:grid;gap:18px}
+.note{position:relative;padding:22px 18px 16px;background:var(--c);box-shadow:0 1px 1px #0002,0 10px 18px -8px #0007;transform:rotate(var(--r,0deg));font:400 18px/1.35 Kalam,cursive;transition:transform .2s}
+.note:hover{transform:rotate(0) scale(1.02);z-index:2}
+.note::before{content:"";position:absolute;top:7px;left:50%;width:14px;height:14px;margin-left:-7px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#ff8a7a,#c0281c 70%);box-shadow:0 2px 2px #0005}
+.note b{display:block;font-weight:700;font-size:20px;line-height:1.2;margin-bottom:4px}
+.note ul{margin:6px 0 0;padding-left:18px}
+.note li{margin:2px 0}
+.note .who{display:block;margin-top:8px;font:500 13px/1.3 Inter,sans-serif;opacity:.7}
+.y{--c:var(--y)}.m{--c:var(--m)}.p{--c:var(--p)}.b{--c:var(--b)}.o{--c:var(--o)}
+@media(max-width:900px){.board{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+@media(max-width:600px){.board{grid-template-columns:minmax(0,1fr)}.note{font-size:17px}}
+</style>
+<main class="board">
+
+  <section class="col">
+    <h2>New site · today's designs</h2>
+    <div class="notes">
+      <div class="note y" style="--r:-1.5deg"><b>Manage booking (new flow)</b>Airline-style page: the guest types a booking code (TT-XXXXX) to look up the reservation.<span class="who">Dec 9 · Michel</span></div>
+      <div class="note y" style="--r:1.2deg"><b>3 states designed</b><ul><li>Search</li><li>"Booking not found"</li><li>Results with the trip details</li></ul></div>
+      <div class="note y" style="--r:-.6deg"><b>"Manage booking" link</b>Added to the header and the footer.</div>
+      <div class="note y" style="--r:1.6deg"><b>Occasion template</b>Reusable landing for trip types: bachelor party, bachelorette party, family trip.<span class="who">Dec 9 · Michel</span></div>
+      <div class="note y" style="--r:-1deg"><b>What it includes</b><ul><li>Hero</li><li>Day-by-day itinerary with tabs</li><li>Recommended villas</li><li>Experiences</li><li>FAQ</li><li>Enquiry form</li></ul></div>
+      <div class="note y" style="--r:.8deg"><b>Desktop in Figma</b>Built with the Bachelor party example.</div>
+    </div>
+  </section>
+
+  <section class="col">
+    <h2>Live site · shipped this week</h2>
+    <div class="notes">
+      <div class="note m" style="--r:1deg"><b>Logo stops stealing priority</b>Removed fetchpriority="high" from the header logo sitewide; mobile now gets the 300px logo, not 1536px.<span class="who">Dec 9 · Samuel</span></div>
+      <div class="note m" style="--r:-1.4deg"><b>Hero images load first</b>Preload + optimized WebP heroes (desktop and mobile) on 7 key pages. Mobile hero 120–866 KB → 33–130 KB.<span class="who">Dec 9 · Samuel</span></div>
+      <div class="note m" style="--r:.6deg"><b>Medellín rentals: 5 MB PNG → 181 KB</b>The main LCP bottleneck, swapped for WebP with the same look.<span class="who">Dec 9 · Samuel</span></div>
+      <div class="note m" style="--r:-.8deg"><b>Heavy images replaced</b><ul><li>Cabo villas 670 → 242 KB</li><li>Islands &amp; Barú 1.1 MB → 165 KB</li><li>Cartagena concierge 269 → 172 KB</li></ul><span class="who">Dec 9 · Samuel</span></div>
+      <div class="note m" style="--r:1.5deg"><b>Hero Delivery plugin fixed</b>v1.17.1–1.17.2: hero IDs updated on 10 pages, mobile LCP is now a 33–76 KB AVIF.<span class="who">Dec 9 · Samuel</span></div>
+      <div class="note m" style="--r:-1.2deg"><b>Accessibility: link names</b>aria-labels on every link or button with no text (villa cards, arrows, logos, social icons). No visual change.<span class="who">Dec 9 · Samuel</span></div>
+    </div>
+  </section>
+
+  <section class="col">
+    <h2>Checks · pending · repo</h2>
+    <div class="notes">
+      <div class="note b" style="--r:-1deg"><b>Home mobile PageSpeed: 100</b>LCP 1.7 s, TBT 0 ms (baseline was 66). Core Web Vitals passing. Spanish NYE link redirects correctly again.<span class="who">Dec 9 · daily health</span></div>
+      <div class="note p" style="--r:1.3deg"><b>Next on the live site</b><ul><li>Cloudflare purge (Michel)</li><li>Re-run PageSpeed on Critical/High pages</li><li>Log in to Cloudflare again to check stats</li><li>Optional: "Contact us now" widget labels</li></ul></div>
+      <div class="note p" style="--r:-.7deg"><b>New site launch blockers still open</b>Real nightly rate, cancellation terms by date, terms checkbox before payment. Service fee waiting on a decision.</div>
+      <div class="note o" style="--r:.9deg"><b>Repo → monorepo</b>two-travel-api now holds the whole project: <code>backend/</code> (API) and <code>frontend/</code> (site). Recaps live in <code>docs/recaps/</code>.<span class="who">Dec 9 · branch, waiting for review</span></div>
+      <div class="note o" style="--r:-1.4deg"><b>Samuel added as collaborator</b>He has access to the repo now.<span class="who">Dec 9 · Michel</span></div>
+    </div>
+  </section>
+
+</main>
+</body>
+</html>
